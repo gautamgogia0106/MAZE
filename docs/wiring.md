@@ -4,7 +4,7 @@ This diagram matches the Raspberry Pi Pico (RP2040) pin assignments in [final_ma
 
 ![Labeled Pico maze wiring diagram showing PCB 5 V power and GP15 directly to WS2812B DIN](pico-maze-wiring.svg)
 
-[Open the full-size wiring image](pico-maze-wiring.svg)
+[Open the zoomable SVG](pico-maze-wiring.svg) · [Download the 4800 × 3750 PNG](pico-maze-wiring.png)
 
 ## Signal connections
 
@@ -62,34 +62,29 @@ flowchart LR
 
 ## Power and common ground
 
+The robot PCB's regulated 5 V rail is the shared source for the build. Feed 5 V only into terminals rated for it. Use a regulated 3.3 V branch derived from the same PCB rail for any 3.3 V-only breakout. Pico GPIO and the Pico side of both I²C buses use 3.3 V logic.
+
 ```mermaid
 flowchart TD
-    USB["Pico USB supply"] --> Pico["Raspberry Pi Pico"]
-    GVUSB["Grove USB-C 5 V supply"] --> Grove["Grove Vision AI V2"] --> Cam["OV5647 via CSI"]
-    Five["Robot PCB regulated 5 V rail"] -->|"+5 V"| Strip["WS2812B strip"]
-    Accessory["Sensor supply per module rating"] --> Ultra["Front and left ultrasonic VCC"]
-    ServoRail["Regulated MG90 supply<br/>Voltage per servo label"] --> Servo["MG90 power"]
-    MotorRail["Motor supply<br/>Voltage per driver and motors"] --> Driver["H-bridge motor supply input"]
-    LogicRail["Driver logic supply<br/>Use voltage per driver datasheet"] --> Driver
-    Pico -->|"3V3 OUT pin 36 if both breakouts support it"| Sensors["MPU6050 and TCS34725 power"]
-    Pico ---|"GND, e.g. pin 38"| Ground["Common ground"]
-    Grove ---|"Grove GND"| Ground
-    Five ---|"0 V"| Ground
-    Strip ---|"GND"| Ground
-    Accessory ---|"0 V"| Ground
-    Ultra ---|"Both GND pins"| Ground
-    ServoRail ---|"0 V"| Ground
-    Servo ---|"MG90 ground"| Ground
-    MotorRail ---|"0 V"| Ground
-    LogicRail ---|"0 V"| Ground
-    Driver ---|"Driver ground"| Ground
-    Sensors ---|"Both GND pins"| Ground
+    PCB["Robot PCB regulated 5 V rail"]
+    PCB -->|"5 V USB power"| Pico["Raspberry Pi Pico"]
+    PCB -->|"5 V USB-C power"| Grove["Grove Vision AI V2"]
+    Grove -->|"CSI ribbon"| Cam["OV5647"]
+    PCB -->|"5 V pad"| Strip["WS2812B"]
+    PCB -->|"5 V VCC if rated"| Ultra["Front and left ultrasonic sensors"]
+    PCB -->|"5 V VIN if rated"| Sensors["MPU6050 and TCS34725"]
+    PCB --> Reg["3.3 V regulation when needed"]
+    Reg -->|"For 3.3 V-only supply pins"| Sensors
+    PCB -->|"5 V if servo is rated for it"| Servo["MG90"]
+    PCB -->|"5 V on each compatible supply input"| Driver["H-bridge"]
+    Driver --> Motors["Left and right DC motors"]
+    PCB ---|"PCB GND"| Ground["Common ground to Pico, Grove, strip, servo, driver and sensors"]
 ```
 
-- **Pico and Grove.** The diagram shows USB power for each device. A regulated USB power source can be used on the robot. When powering the Grove by USB-C, connect SDA, SCL, and GND on the Grove connector and leave its VCC wire open. Confirm both I²C buses idle at 3.3 V on the Pico side. If an adapter uses 5 V pull-ups, use a bidirectional I²C level shifter or a 3.3 V-compatible arrangement. With power off, fit the OV5647 ribbon to the Grove board's CSI socket in the orientation shown by Seeed. [Grove setup](https://wiki.seeedstudio.com/grove_vision_ai_v2/) · [Camera and ribbon orientation](https://wiki.seeedstudio.com/Grove-vision-ai-v2-camera-supported/)
-- **Power distribution.** Supply the strip, motors and servo from appropriate regulators or drivers with enough current for startup and stall loads. Run motor and servo return wires back to the power distribution ground to limit voltage drops in the Pico and sensor ground wiring. Keep high-current loads off the Pico 3V3 output. Connect grounds together and keep the positive rails isolated unless they are intentionally the same supply. If using battery power through Pico VSYS instead of USB, follow Raspberry Pi's power and input isolation guidance before plugging in USB. [Pico datasheet](https://pip-assets.raspberrypi.com/categories/610-raspberry-pi-pico/documents/RP-008307-DS-2-pico-datasheet.pdf)
-- **MPU6050 and TCS34725.** GP8 and GP9 are shared. Use Pico 3V3 OUT only if your particular breakouts accept 3.3 V at the chosen power terminals and their total current is within the Pico's available budget. Match the breakout's VIN or 3V3 pin to its datasheet. Confirm pull-ups on the Pico side go to 3.3 V.
-- **MG90 servo.** Connect its signal to GP14, power to its own regulated servo supply, and ground to the common ground. Check the connector pinout, voltage rating, and 3.3 V signal compatibility for your exact unit. Typical lead colors are orange or yellow for signal, red for power, and brown or black for ground. Verify against the label before powering. [TowerPro MG90S reference](https://towerpro.com.tw/product/mg90s-3/)
+- **Pico and Grove.** The diagram shows PCB-sourced power through the USB inputs. If the board instead feeds Pico VSYS, follow the Pico datasheet's input and USB power isolation guidance. With the Grove powered by USB-C, connect SDA, SCL and GND on the Grove connector and leave its VCC wire open. Fit the OV5647 ribbon with power off. [Pico datasheet](https://pip-assets.raspberrypi.com/categories/610-raspberry-pi-pico/documents/RP-008307-DS-2-pico-datasheet.pdf) · [Grove setup](https://wiki.seeedstudio.com/grove_vision_ai_v2/) · [Camera and ribbon orientation](https://wiki.seeedstudio.com/Grove-vision-ai-v2-camera-supported/)
+- **Power distribution.** Size the PCB regulator for the combined loads, including motor and servo startup and stall current. Return motor and servo ground wires to the PCB power ground so their current does not flow through the Pico or sensor ground wiring.
+- **MPU6050 and TCS34725.** GP8 and GP9 are shared. Check the exact breakouts before choosing between PCB 5 V to a 5 V-rated VIN and a regulated 3.3 V branch to a 3.3 V-only input. Confirm the I²C pull-ups on the Pico side go to 3.3 V.
+- **MG90 servo.** Connect signal to GP14, ground to PCB ground, and power to PCB 5 V if that voltage is in your servo's operating range. Check the connector pinout and 3.3 V control-signal compatibility for your exact unit. [TowerPro MG90S reference](https://towerpro.com.tw/product/mg90s-3/)
 - **Motor driver.** Use the driver terminal labels to identify the two direction/PWM inputs for each channel and the two motor outputs per side. Set any enable or standby pins to their required run state according to the driver datasheet. The firmware expects two PWM-capable inputs per motor. A driver that instead requires separate PWM and direction inputs needs a different mapping and corresponding firmware. Confirm the four Pico control inputs accept 3.3 V logic.
 - **Ultrasonic supply and TRIG.** Follow the module rating. Standard 5 V HC-SR04-type sensors use a 5 V supply and may return 5 V on ECHO. Check that your module accepts 3.3 V TRIG, or add level shifting on TRIG as well. [Ultrasonic pinout reference](https://learn.adafruit.com/ultrasonic-sonar-distance-sensors/pinouts)
 
@@ -118,6 +113,6 @@ Use a short wire to the input end marked DIN. This build uses a direct data conn
 
 ## First power-up
 
-1. With power off, check polarity and continuity from each module ground back to the common ground. Check that the positive power rails are isolated as intended.
+1. With power off, check polarity and continuity from each module ground back to the common ground. Check that each load is connected to its intended PCB power branch.
 2. Test the power rails before attaching the Pico signal leads. Verify the ultrasonic ECHO and I²C interface voltages at the Pico side. Confirm 5 V at the WS2812B strip from the PCB.
 3. With the wheels raised and the kit gate unloaded, verify both motors using the [motor test sketch](../movment/movment.ino). Then use the [victim vision guide](victim-vision.md) to verify the strip, camera and servo before running the robot.

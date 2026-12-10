@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1250" viewBox="0 0 1600 1250" role="img" aria-labelledby="diagram-title diagram-desc">
 <title id="diagram-title">Raspberry Pi Pico maze robot wiring</title>
-<desc id="diagram-desc">All Pico signal pins and module connections. The robot PCB supplies the WS2812B at five volts, and Pico GP15 connects directly to strip DIN. Ground is shared. Dedicated divider protection is shown for each five-volt ultrasonic echo.</desc>
+<desc id="diagram-desc">All Pico signal pins and module connections. The robot PCB 5 V rail is the shared power source. The WS2812B takes PCB 5 V and Pico GP15 connects directly to DIN. Ground is shared. Dedicated divider protection is shown for each five-volt ultrasonic echo.</desc>
 <style>
 text{font-family:Arial,Helvetica,sans-serif;fill:#112537}
 .title{font-size:43px;font-weight:700}.subtitle{font-size:19px;fill:#465c70}
@@ -20,7 +20,7 @@ text{font-family:Arial,Helvetica,sans-serif;fill:#112537}
 <path d="M608 132H643" fill="none" stroke="#536572" stroke-width="3" stroke-linecap="round"/>
 <text x="656" y="138" class="small" >Ground</text>
 <rect x="576" y="170" width="448" height="654" rx="17" fill="#eaf3ed" stroke="#a8c5b2" stroke-width="1.5"/>
-<rect x="595" y="187" width="410" height="55" rx="9" fill="#194437" stroke="none" stroke-width="1.5"/>
+<rect x="700" y="187" width="200" height="55" rx="9" fill="#194437" stroke="none" stroke-width="1.5"/>
 <text x="800" y="222" class="chip" text-anchor="middle">Raspberry Pi Pico</text>
 <text x="800" y="798" class="small" text-anchor="middle">p = physical header pin</text>
 <rect x="46" y="176" width="482" height="197" rx="12" fill="#ffffff" stroke="#c6d4e0" stroke-width="1.5"/>
@@ -101,31 +101,31 @@ text{font-family:Arial,Helvetica,sans-serif;fill:#112537}
 <text x="798" y="392" class="small" text-anchor="middle">on each breakout or driver.</text>
 <text x="798" y="631" class="green" text-anchor="middle">GP15 uses a direct wire.</text>
 <text x="798" y="657" class="small" text-anchor="middle">The strip gets power from the PCB.</text>
-<text x="46" y="868" class="section" >Power and ground</text>
+<text x="46" y="868" class="section" >Power distribution from the robot PCB 5 V rail</text>
 <rect x="46" y="884" width="1508" height="47" rx="7" fill="#fff" stroke="#c6d4e0" stroke-width="1.5"/>
 <rect x="57" y="894" width="5" height="27" rx="2" fill="#b44321" stroke="none" stroke-width="1.5"/>
 <text x="75" y="913" class="pin" >PCB regulated 5 V</text>
 <text x="429" y="913" class="body" >→</text>
 <text x="472" y="913" class="body" >WS2812B 5V</text>
-<text x="1071" y="913" class="small" >Size the PCB supply for all loads on its rail.</text>
+<text x="1071" y="913" class="small" >Direct 5 V power. GP15 supplies data only.</text>
 <rect x="46" y="936" width="1508" height="47" rx="7" fill="#fff" stroke="#c6d4e0" stroke-width="1.5"/>
 <rect x="57" y="946" width="5" height="27" rx="2" fill="#b44321" stroke="none" stroke-width="1.5"/>
-<text x="75" y="965" class="pin" >Pico USB / Grove USB-C</text>
+<text x="75" y="965" class="pin" >PCB 5 V → USB power</text>
 <text x="429" y="965" class="body" >→</text>
-<text x="472" y="965" class="body" >Power each board through its own USB input</text>
-<text x="1071" y="965" class="small" >Leave Grove connector VCC open when using USB-C.</text>
+<text x="472" y="965" class="body" >Pico USB and Grove Vision AI V2 USB-C</text>
+<text x="1071" y="965" class="small" >Grove powers the OV5647 through CSI.</text>
 <rect x="46" y="988" width="1508" height="47" rx="7" fill="#fff" stroke="#c6d4e0" stroke-width="1.5"/>
 <rect x="57" y="998" width="5" height="27" rx="2" fill="#b44321" stroke="none" stroke-width="1.5"/>
-<text x="75" y="1017" class="pin" >Pico 3V3 OUT (p36)</text>
+<text x="75" y="1017" class="pin" >PCB 5 V → sensor branch</text>
 <text x="429" y="1017" class="body" >→</text>
-<text x="472" y="1017" class="body" >MPU6050 and TCS34725 VCC if rated for 3.3 V</text>
-<text x="1071" y="1017" class="small" >Check breakout voltage and current limits.</text>
+<text x="472" y="1017" class="body" >Both 5 V ultrasonic VCC pins and compatible breakout VIN</text>
+<text x="1071" y="1017" class="small" >Use a 3.3 V branch for 3.3 V-only breakouts.</text>
 <rect x="46" y="1040" width="1508" height="47" rx="7" fill="#fff" stroke="#c6d4e0" stroke-width="1.5"/>
 <rect x="57" y="1050" width="5" height="27" rx="2" fill="#b44321" stroke="none" stroke-width="1.5"/>
-<text x="75" y="1069" class="pin" >Rated module supply rails</text>
+<text x="75" y="1069" class="pin" >PCB 5 V → actuator branch</text>
 <text x="429" y="1069" class="body" >→</text>
-<text x="472" y="1069" class="body" >MG90 V+ • both ultrasonic VCC • motor driver supplies</text>
-<text x="1071" y="1069" class="small" >Match the actual modules and motor driver.</text>
+<text x="472" y="1069" class="body" >MG90 supply and H-bridge supplies if rated for 5 V</text>
+<text x="1071" y="1069" class="small" >Driver powers both motors. Check all ratings.</text>
 <rect x="46" y="1092" width="1508" height="47" rx="7" fill="#fff" stroke="#c6d4e0" stroke-width="1.5"/>
 <rect x="57" y="1102" width="5" height="27" rx="2" fill="#536572" stroke="none" stroke-width="1.5"/>
 <text x="75" y="1121" class="pin" >Common GND (Pico e.g. p38)</text>
@@ -133,6 +133,6 @@ text{font-family:Arial,Helvetica,sans-serif;fill:#112537}
 <text x="472" y="1121" class="body" >PCB • strip • Grove • servo • driver • all sensors</text>
 <text x="1071" y="1121" class="small" >Join the supply returns at the common ground.</text>
 <text x="47" y="1174" class="body" >Strip pixel 0 is the dedicated red victim indicator. Remaining pixels show status.</text>
-<text x="47" y="1204" class="small" >Verify the strip accepts 3.3 V data at 5 V. Confirm measured rail voltages and both ultrasonic ECHO levels before connecting the Pico.</text>
-<text x="47" y="1228" class="small" >Driver terminals and module supply ratings vary. Follow the board markings and the detailed wiring guide.</text>
+<text x="47" y="1204" class="small" >Verify 3.3 V logic compatibility at the Pico, including I²C, strip DIN and ultrasonic ECHO. Check the 5 V rail under motor and servo load.</text>
+<text x="47" y="1228" class="small" >Use 5 V only on supply pins rated for it. A 3.3 V-only supply pin needs regulation from the PCB rail.</text>
 </svg>
