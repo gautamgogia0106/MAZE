@@ -20,7 +20,7 @@ Connect the OV5647 ribbon to the Grove module with power disconnected and check 
 1. Mount the camera facing the left wall and frame markers at the rulebook height with the robot at its normal wall-following distance. Keep the camera's field of view below the wall top.
 2. Collect images with the installed OV5647. Train an SSCMA-compatible **object detection** model with the six classes below, in the exact numerical order. Label each valid ring target by the sum of all five ring values, including adjacent rings of the same color. Include all official marker types, rotations, valid ring combinations, and varied lighting. Use blank walls, unrelated symbols, and invalid ring sums as negative examples. Hold out images from different walls and lighting for validation.
 3. Deploy the model over USB using [Seeed's custom model guide](https://wiki.seeedstudio.com/grove_vision_ai_v2_sscma/). Verify the actual numerical class IDs, bounding boxes, and 0–100 confidence scores in the preview before enabling the firmware. A stock camera demo model uses a different class map.
-4. Install **Seeed Arduino SSCMA** in Arduino IDE and accept its dependencies, including ArduinoJson if prompted. Set `VICTIM_VISION_ENABLED` to `true` in `tillcolor.ino`, then verify and upload the sketch as usual. Inference runs onboard during navigation.
+4. Install **Seeed Arduino SSCMA** in Arduino IDE and accept its dependencies, including ArduinoJson if prompted. Set `VICTIM_VISION_ENABLED` to `true` in [`final_maze.ino`](../final_maze/final_maze.ino), then verify and upload the sketch as usual. Inference runs onboard during navigation.
 
 | Class ID | Label | Kits requested |
 | ---: | --- | ---: |
