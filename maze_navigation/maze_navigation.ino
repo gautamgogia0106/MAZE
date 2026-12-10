@@ -1,0 +1,497 @@
+#include <Arduino.h>
+#include <Wire.h>
+#include <MPU6050_light.h>
+
+// Left-wall navigation using front and left sonar and MPU6050 heading.
+#define L1 0
+#define L2 1
+#define R1 2
+#define R2 3
+#define I2C_SDA 8
+#define I2C_SCL 9
+#define FRONT_TRIG 16
+#define FRONT_ECHO 17
+#define LEFT_TRIG 20
+#define LEFT_ECHO 21
+int baseSpeed = 100;
+int turnSpeed = 110;
+float targetWall = 12.0;
+float frontStop = 12.0;
+float leftOpening = 30.0;
+float wallFoundDistance = 25.0;
+float wallKp = 4.0;
+float wallKd = 1.5;
+float previousWallError = 0;
+float headingKp = 2.0;
+float headingKd = 0.5;
+float wallHeadingKp = 0.5;
+float targetHeading = 0;
+float previousHeadingError = 0;
+const int LEFT_GYRO_SIGN = 1;
+const float TURN_ANGLE = 86.0;
+const unsigned long leftAlignTime = 750;
+const unsigned long searchTimeout = 5000;
+const unsigned long turnCooldown = 500;
+unsigned long lastTurnTime = 0;
+unsigned long ignoreLeftUntil = 0;
+
+MPU6050 mpu(Wire);
+
+void setMotors(int leftSpeed, int rightSpeed) {
+  leftSpeed = constrain(leftSpeed, -255, 255);
+  rightSpeed = constrain(rightSpeed, -255, 255);
+
+  // LEFT MOTOR
+  if (leftSpeed > 0) {
+    analogWrite(L1, 0);
+    analogWrite(L2, leftSpeed);
+  }
+  else if (leftSpeed < 0) {
+    analogWrite(L2, 0);
+    analogWrite(L1, -leftSpeed);
+  }
+  else {
+    analogWrite(L1, 0);
+    analogWrite(L2, 0);
+  }
+
+  // RIGHT MOTOR
+  if (rightSpeed > 0) {
+    analogWrite(R1, 0);
+    analogWrite(R2, rightSpeed);
+  }
+  else if (rightSpeed < 0) {
+    analogWrite(R2, 0);
+    analogWrite(R1, -rightSpeed);
+  }
+  else {
+    analogWrite(R1, 0);
+    analogWrite(R2, 0);
+  }
+}
+
+void left() {
+  // Your tested LEFT turn
+  analogWrite(L1, 0);
+  analogWrite(L2, turnSpeed);
+
+  analogWrite(R2, 0);
+  analogWrite(R1, turnSpeed);
+}
+
+void right() {
+  // Your tested RIGHT turn
+  analogWrite(L2, 0);
+  analogWrite(L1, turnSpeed);
+
+  analogWrite(R1, 0);
+  analogWrite(R2, turnSpeed);
+}
+
+void stopMotors() {
+  setMotors(0, 0);
+}
+
+float readDistance(int trig, int echo) {
+  digitalWrite(trig, LOW);
+  delayMicroseconds(2);
+
+  digitalWrite(trig, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trig, LOW);
+
+  unsigned long duration =
+    pulseIn(echo, HIGH, 25000);
+
+  if (duration == 0) {
+    return 200;
+  }
+
+  float distance = duration * 0.0343 / 2.0;
+
+  if (distance < 2 || distance > 200) {
+    return 200;
+  }
+
+  return distance;
+}
+
+float readFront() {
+  return readDistance(FRONT_TRIG, FRONT_ECHO);
+}
+
+float readLeft() {
+  return readDistance(LEFT_TRIG, LEFT_ECHO);
+}
+
+void updateMPU() {
+  mpu.update();
+}
+
+void startStraightHeading() {
+  updateMPU();
+
+  targetHeading = mpu.getAngleZ();
+
+  previousHeadingError = 0;
+  previousWallError = 0;
+}
+
+void forwardMPU() {
+  updateMPU();
+
+  float error =
+    LEFT_GYRO_SIGN *
+    (targetHeading - mpu.getAngleZ());
+
+  float derivative =
+    error - previousHeadingError;
+
+  float correction =
+    headingKp * error +
+    headingKd * derivative;
+
+  previousHeadingError = error;
+
+  correction = constrain(
+    correction, -35.0f, 35.0f
+  );
+
+  int leftSpeed = baseSpeed + correction;
+  int rightSpeed = baseSpeed - correction;
+
+  leftSpeed = constrain(leftSpeed, 60, 160);
+  rightSpeed = constrain(rightSpeed, 60, 160);
+
+  setMotors(leftSpeed, rightSpeed);
+}
+
+bool gyroTurn(float degrees, bool leftTurn) {
+  updateMPU();
+
+  float startAngle = mpu.getAngleZ();
+  unsigned long startTime = millis();
+
+  if (leftTurn) {
+    left();
+    Serial.println("TURN LEFT");
+  }
+  else {
+    right();
+    Serial.println("TURN RIGHT");
+  }
+
+  int direction = leftTurn
+    ? LEFT_GYRO_SIGN
+    : -LEFT_GYRO_SIGN;
+
+  bool completed = false;
+
+  while (millis() - startTime < 4000) {
+    updateMPU();
+
+    float turned =
+      direction * (mpu.getAngleZ() - startAngle);
+
+    if (turned >= degrees - 2.0) {
+      completed = true;
+      break;
+    }
+
+    delay(3);
+  }
+
+  stopMotors();
+  delay(150);
+
+  lastTurnTime = millis();
+
+  startStraightHeading();
+
+  if (!completed) {
+    Serial.println("TURN TIMEOUT");
+  }
+
+  return completed;
+}
+
+bool turnLeft() {
+  return gyroTurn(TURN_ANGLE, true);
+}
+
+bool turnRight() {
+  return gyroTurn(TURN_ANGLE, false);
+}
+
+void followLeftWall(float leftDist) {
+  updateMPU();
+
+  float wallError =
+    leftDist - targetWall;
+
+  float wallDerivative =
+    wallError - previousWallError;
+
+  float wallCorrection =
+    wallKp * wallError +
+    wallKd * wallDerivative;
+
+  previousWallError = wallError;
+
+  float headingError =
+    LEFT_GYRO_SIGN *
+    (targetHeading - mpu.getAngleZ());
+
+  float headingCorrection =
+    wallHeadingKp * headingError;
+
+  float totalCorrection =
+    wallCorrection + headingCorrection;
+
+  totalCorrection = constrain(
+    totalCorrection, -40.0f, 40.0f
+  );
+
+  int leftSpeed = baseSpeed + totalCorrection;
+  int rightSpeed = baseSpeed - totalCorrection;
+
+  leftSpeed = constrain(leftSpeed, 60, 160);
+  rightSpeed = constrain(rightSpeed, 60, 160);
+
+  setMotors(leftSpeed, rightSpeed);
+}
+
+bool moveForward(unsigned long duration) {
+  unsigned long startTime = millis();
+
+  while (millis() - startTime < duration) {
+    updateMPU();
+
+    float front = readFront();
+
+    if (front < frontStop) {
+      stopMotors();
+      return false;
+    }
+
+    forwardMPU();
+
+    delay(5);
+  }
+
+  stopMotors();
+
+  return true;
+}
+
+void findLeftWall() {
+  Serial.println("SEARCHING FOR LEFT WALL");
+
+  startStraightHeading();
+
+  unsigned long startTime = millis();
+  int wallConfirmations = 0;
+
+  while (millis() - startTime < searchTimeout) {
+    updateMPU();
+
+    float front = readFront();
+
+    delay(35);
+
+    float leftDist = readLeft();
+
+    if (front < frontStop) {
+      stopMotors();
+      return;
+    }
+
+    if (leftDist <= wallFoundDistance) {
+      wallConfirmations++;
+    }
+    else {
+      wallConfirmations = 0;
+    }
+
+    if (wallConfirmations >= 2) {
+      stopMotors();
+      Serial.println("LEFT WALL FOUND");
+      return;
+    }
+
+    forwardMPU();
+  }
+
+  stopMotors();
+
+  ignoreLeftUntil = millis() + 700;
+}
+
+void takeLeftOpening() {
+  Serial.println("LEFT OPENING DETECTED");
+
+  if (!moveForward(leftAlignTime)) {
+    return;
+  }
+
+  delay(80);
+
+  if (!turnLeft()) {
+    return;
+  }
+
+  findLeftWall();
+}
+
+void setup() {
+  // MOTOR SETUP
+  pinMode(L1, OUTPUT);
+  pinMode(L2, OUTPUT);
+  pinMode(R1, OUTPUT);
+  pinMode(R2, OUTPUT);
+
+  stopMotors();
+
+  // USB SERIAL
+  Serial.begin(115200);
+
+  unsigned long serialWaitStart = millis();
+
+  while (
+    !Serial &&
+    millis() - serialWaitStart < 8000UL
+  ) {
+    delay(10);
+  }
+
+  delay(200);
+
+  Serial.println("PICO MAZE - NAVIGATION ONLY");
+
+  // ULTRASONIC
+  pinMode(FRONT_TRIG, OUTPUT);
+  pinMode(FRONT_ECHO, INPUT);
+
+  pinMode(LEFT_TRIG, OUTPUT);
+  pinMode(LEFT_ECHO, INPUT);
+
+  digitalWrite(FRONT_TRIG, LOW);
+  digitalWrite(LEFT_TRIG, LOW);
+
+  // I2C
+  Serial.println("STARTING MPU6050");
+
+  Wire.setSDA(I2C_SDA);
+  Wire.setSCL(I2C_SCL);
+  Wire.begin();
+
+  delay(500);
+
+  // MPU6050
+  byte status = mpu.begin();
+
+  Serial.print("MPU STATUS: ");
+  Serial.println(status);
+
+  if (status != 0) {
+    stopMotors();
+
+    while (true) {
+      Serial.println(
+        "MPU FAILED - CHECK MPU6050 WIRING ON GP8/GP9 AND RESET."
+      );
+      delay(1000);
+    }
+  }
+
+  Serial.println("KEEP ROBOT STILL");
+
+  delay(1000);
+
+  mpu.calcOffsets();
+
+  Serial.println("MPU READY");
+
+  Serial.println("Navigation starts in 3 seconds");
+  unsigned long start = millis();
+  while (millis() - start < 3000UL) {
+    updateMPU();
+    delay(5);
+  }
+  startStraightHeading();
+}
+
+void loop() {
+  updateMPU();
+
+  float front = readFront();
+
+  delay(35);
+
+  float leftDist = readLeft();
+
+  Serial.print("FRONT: ");
+  Serial.print(front);
+
+  Serial.print(" | LEFT: ");
+  Serial.print(leftDist);
+
+  Serial.print(" | YAW: ");
+  Serial.println(mpu.getAngleZ());
+
+  // FRONT BLOCKED
+  if (front < frontStop) {
+    stopMotors();
+
+    delay(100);
+
+    leftDist = readLeft();
+
+    if (leftDist > leftOpening) {
+      Serial.println("FRONT BLOCKED LEFT OPEN");
+
+      if (turnLeft()) {
+        findLeftWall();
+      }
+    }
+    else {
+      Serial.println("FRONT AND LEFT BLOCKED");
+
+      if (!turnRight()) {
+        stopMotors();
+        return;
+      }
+
+      delay(100);
+
+      float newFront = readFront();
+
+      if (newFront < frontStop) {
+        Serial.println("DEAD END");
+        turnRight();
+      }
+    }
+
+    return;
+  }
+
+  // LEFT OPENING
+  if (
+    leftDist > leftOpening &&
+    millis() - lastTurnTime > turnCooldown &&
+    (long)(millis() - ignoreLeftUntil) >= 0
+  ) {
+    takeLeftOpening();
+    return;
+  }
+
+  // LEFT WALL FOLLOWING
+  if (leftDist <= leftOpening) {
+    followLeftWall(leftDist);
+  }
+  else {
+    forwardMPU();
+  }
+
+  delay(25);
+}
