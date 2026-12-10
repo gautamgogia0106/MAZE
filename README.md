@@ -15,7 +15,7 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
    `https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json`
 2. In Boards Manager, install **Raspberry Pi Pico/RP2040/RP2350** by Earle F. Philhower, III. Select **Raspberry Pi Pico** under Tools > Board.
 3. In Library Manager, install **MPU6050_light** and **Adafruit TCS34725**. Accept any requested dependencies. The Arduino-Pico core supplies Wire and EEPROM. Install **Adafruit NeoPixel** and **Seeed Arduino SSCMA** for the final maze sketch. The motor test only needs the board core.
-4. Connect the hardware using the [wiring guide](docs/wiring.md). Open one sketch at a time and select the Pico's port. For the initial upload, hold **BOOTSEL** while plugging in the Pico by USB and use the UF2 upload option if the serial port is unavailable.
+4. Connect the hardware using the [complete wiring diagram](docs/wiring.md). Open one sketch at a time and select the Pico's port. For the initial upload, hold **BOOTSEL** while plugging in the Pico by USB and use the UF2 upload option if the serial port is unavailable.
 5. Upload `movment.ino` first with the wheels raised. After about two seconds it starts cycling through four directions at two seconds each, with a one-second stop between them. Verify each direction against the Serial Monitor at **115200 baud**.
 6. Upload `final_maze/final_maze.ino`. Keep the robot still while the gyro measures offsets, then follow the [calibration and operation guide](docs/operation.md) before running it on the maze.
 

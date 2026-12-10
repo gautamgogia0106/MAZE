@@ -4,6 +4,8 @@ This firmware implements the identification signal in sections 4.2 and 5.6 of th
 
 ## Connections
 
+See the [complete Pico wiring diagram](wiring.md) for power distribution and the other sensors.
+
 | Device | Pico connection |
 | --- | --- |
 | Grove SDA | GP6, physical pin 9 |
