@@ -392,16 +392,15 @@ void stopMotors() {
 
 constexpr float NO_ECHO = -1.0f;
 constexpr unsigned long SONAR_RETRY_DELAY_MS = 35;
-bool navigationFault = false;
+bool frontSonarWaiting = false;
 
-void stopWithNavigationFault(const char *reason) {
-  stopMotors();
-  navigationFault = true;
+void showNavigationRecovery() {
   pinMode(LED_BUILTIN, OUTPUT);
   digitalWrite(LED_BUILTIN, HIGH);
-  Serial.print("NAVIGATION FAULT: ");
-  Serial.println(reason);
-  Serial.println("Motors locked. Inspect the robot and reset to retry.");
+}
+
+void clearNavigationRecovery() {
+  digitalWrite(LED_BUILTIN, LOW);
 }
 
 float readDistance(int trig, int echo) {
@@ -425,15 +424,21 @@ float readDistance(int trig, int echo) {
 
 float readFront() {
   float distance = readDistance(FRONT_TRIG, FRONT_ECHO);
-  if (distance != NO_ECHO) {
-    return distance;
+  if (distance == NO_ECHO) {
+    stopMotors();
+    delay(SONAR_RETRY_DELAY_MS);
+    distance = readDistance(FRONT_TRIG, FRONT_ECHO);
   }
 
-  stopMotors();
-  delay(SONAR_RETRY_DELAY_MS);
-  distance = readDistance(FRONT_TRIG, FRONT_ECHO);
-  if (distance == NO_ECHO) {
-    stopWithNavigationFault("FRONT SONAR: TWO CONSECUTIVE MISSING ECHOES");
+  if (distance == NO_ECHO && !frontSonarWaiting) {
+    frontSonarWaiting = true;
+    showNavigationRecovery();
+    Serial.println("FRONT SONAR UNKNOWN; RETRYING AUTOMATICALLY");
+  } else if (distance != NO_ECHO && frontSonarWaiting) {
+    frontSonarWaiting = false;
+    clearNavigationRecovery();
+    startStraightHeading();
+    Serial.println("FRONT SONAR RECOVERED");
   }
   return distance;
 }
@@ -809,12 +814,77 @@ void handleBlueTile() {
 // REVERSE + TWO RIGHT TURNS
 // ==========================================
 
+constexpr unsigned long BLACK_EXTRA_REVERSE_MS = 600;
+bool blackRetreatWaiting = false;
+bool blackTurnWaiting = false;
+int blackTurnsCompleted = 0;
+float blackTurnGoal = 0;
+
+float blackTurnRemaining() {
+  updateMPU();
+  return -LEFT_GYRO_SIGN * (blackTurnGoal - mpu.getAngleZ());
+}
+
+void finishBlackUTurn() {
+  while (blackTurnsCompleted < 2) {
+    delay(200);
+    updateMPU();
+    blackTurnGoal = mpu.getAngleZ() - LEFT_GYRO_SIGN * TURN_ANGLE;
+    if (!turnRight()) {
+      float remaining = blackTurnRemaining();
+      // Resume the uncompleted portion of this turn once, not a new full turn.
+      if (remaining > 2.0f && !gyroTurn(remaining, false)) {
+        blackTurnWaiting = true;
+        showNavigationRecovery();
+        Serial.println("BLACK TILE: TURN INCOMPLETE; WAITING FOR SAFE HEADING");
+        return;
+      }
+    }
+    blackTurnsCompleted++;
+  }
+
+  stopMotors();
+  startStraightHeading();
+  blackForwardClearEnabled = true;
+  blackForwardStart = 0;
+  if (!frontSonarWaiting) {
+    clearNavigationRecovery();
+  }
+  Serial.println("BLACK U TURN COMPLETE; RESUMING NAVIGATION");
+}
+
+bool serviceBlackRecovery() {
+  if (blackRetreatWaiting) {
+    blackWhiteCount = readTile() == WHITE_TILE ? blackWhiteCount + 1 : 0;
+    if (blackWhiteCount >= BLACK_CLEAR_CONFIRM) {
+      blackRetreatWaiting = false;
+      blackWhiteCount = 0;
+      finishBlackUTurn();
+    }
+    return true;
+  }
+
+  if (blackTurnWaiting) {
+    if (blackTurnRemaining() <= 2.0f) {
+      blackTurnWaiting = false;
+      blackTurnsCompleted++;
+      finishBlackUTurn();
+    } else {
+      delay(25);
+    }
+    return true;
+  }
+
+  return false;
+}
+
 void handleBlackTile() {
   stopMotors();
 
   Serial.println("BLACK TILE DETECTED");
 
   blackLock = true;
+  blackTurnsCompleted = 0;
   blackForwardClearEnabled = false;
   blackForwardStart = 0;
   blackWhiteCount = 0;
@@ -828,7 +898,7 @@ void handleBlackTile() {
   bool retreatConfirmed = false;
 
   while (
-    millis() - reverseStart < BLACK_REVERSE_MAX
+    millis() - reverseStart < BLACK_REVERSE_MAX + BLACK_EXTRA_REVERSE_MS
   ) {
     updateMPU();
 
@@ -854,37 +924,12 @@ void handleBlackTile() {
 
   stopMotors();
   if (!retreatConfirmed) {
-    stopWithNavigationFault("BLACK TILE: WHITE FLOOR NOT CONFIRMED AFTER RETREAT");
+    blackRetreatWaiting = true;
+    showNavigationRecovery();
+    Serial.println("BLACK TILE: RETREAT LIMIT; CHECKING FOR WHITE FLOOR");
     return;
   }
-  delay(200);
-
-  Serial.println("RIGHT TURN 1");
-
-  if (!turnRight()) {
-    stopWithNavigationFault("BLACK TILE: RIGHT TURN 1 FAILED");
-    return;
-  }
-
-  delay(200);
-
-  Serial.println("RIGHT TURN 2");
-
-  if (!turnRight()) {
-    stopWithNavigationFault("BLACK TILE: RIGHT TURN 2 FAILED");
-    return;
-  }
-
-  stopMotors();
-  delay(150);
-
-  startStraightHeading();
-
-  blackForwardClearEnabled = true;
-  blackForwardStart = 0;
-
-  Serial.println("BLACK U TURN COMPLETE");
-  Serial.println("BLACK DETECTION LOCKED");
+  finishBlackUTurn();
 }
 
 // ==========================================
@@ -1590,8 +1635,7 @@ void setup() {
 // ==========================================
 
 void loop() {
-  if (navigationFault) {
-    delay(25);
+  if (serviceBlackRecovery()) {
     return;
   }
 
@@ -1614,6 +1658,12 @@ void loop() {
 
   float front = readFront();
   if (front == NO_ECHO) {
+    // Turn in place only when the left sensor independently sees an opening.
+    delay(SONAR_RETRY_DELAY_MS);
+    if (millis() - lastTurnTime > turnCooldown && readLeft() > leftOpening) {
+      Serial.println("FRONT SONAR UNKNOWN; TURNING TOWARD MEASURED LEFT OPENING");
+      turnLeft();
+    }
     return;
   }
 

@@ -94,16 +94,15 @@ void stopMotors() {
 
 constexpr float NO_ECHO = -1.0f;
 constexpr unsigned long SONAR_RETRY_DELAY_MS = 35;
-bool navigationFault = false;
+bool frontSonarWaiting = false;
 
-void stopWithNavigationFault(const char *reason) {
-  stopMotors();
-  navigationFault = true;
+void showNavigationRecovery() {
   pinMode(LED_BUILTIN, OUTPUT);
   digitalWrite(LED_BUILTIN, HIGH);
-  Serial.print("NAVIGATION FAULT: ");
-  Serial.println(reason);
-  Serial.println("Motors locked. Inspect the robot and reset to retry.");
+}
+
+void clearNavigationRecovery() {
+  digitalWrite(LED_BUILTIN, LOW);
 }
 
 float readDistance(int trig, int echo) {
@@ -127,15 +126,21 @@ float readDistance(int trig, int echo) {
 
 float readFront() {
   float distance = readDistance(FRONT_TRIG, FRONT_ECHO);
-  if (distance != NO_ECHO) {
-    return distance;
+  if (distance == NO_ECHO) {
+    stopMotors();
+    delay(SONAR_RETRY_DELAY_MS);
+    distance = readDistance(FRONT_TRIG, FRONT_ECHO);
   }
 
-  stopMotors();
-  delay(SONAR_RETRY_DELAY_MS);
-  distance = readDistance(FRONT_TRIG, FRONT_ECHO);
-  if (distance == NO_ECHO) {
-    stopWithNavigationFault("FRONT SONAR: TWO CONSECUTIVE MISSING ECHOES");
+  if (distance == NO_ECHO && !frontSonarWaiting) {
+    frontSonarWaiting = true;
+    showNavigationRecovery();
+    Serial.println("FRONT SONAR UNKNOWN; RETRYING AUTOMATICALLY");
+  } else if (distance != NO_ECHO && frontSonarWaiting) {
+    frontSonarWaiting = false;
+    clearNavigationRecovery();
+    startStraightHeading();
+    Serial.println("FRONT SONAR RECOVERED");
   }
   return distance;
 }
@@ -445,15 +450,16 @@ void setup() {
 }
 
 void loop() {
-  if (navigationFault) {
-    delay(25);
-    return;
-  }
-
   updateMPU();
 
   float front = readFront();
   if (front == NO_ECHO) {
+    // Turn in place only when the left sensor independently sees an opening.
+    delay(SONAR_RETRY_DELAY_MS);
+    if (millis() - lastTurnTime > turnCooldown && readLeft() > leftOpening) {
+      Serial.println("FRONT SONAR UNKNOWN; TURNING TOWARD MEASURED LEFT OPENING");
+      turnLeft();
+    }
     return;
   }
 
