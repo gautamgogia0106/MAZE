@@ -6,6 +6,7 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 | --- | --- |
 | [final_maze/final_maze.ino](final_maze/final_maze.ino) | Combined maze navigation, victim vision, and MG90 dispenser firmware |
 | [tillcolor/tillcolor.ino](tillcolor/tillcolor.ino) | Autonomous maze navigation and interactive color calibration |
+| [maze_navigation/maze_navigation.ino](maze_navigation/maze_navigation.ino) | Navigation only with MPU6050 and front/left ultrasonic sensors |
 | [movment/movment.ino](movment/movment.ino) | Repeating forward, reverse, left, and right motor test |
 
 ## Wiring diagram
@@ -25,7 +26,13 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 5. Upload `movment.ino` first with the wheels raised. After about two seconds it starts cycling through four directions at two seconds each, with a one-second stop between them. Verify each direction against the Serial Monitor at **115200 baud**.
 6. Upload `final_maze/final_maze.ino`. Keep the robot still while the gyro measures offsets, then follow the [calibration and operation guide](docs/operation.md) before running it on the maze.
 
-Both sketches are stored in directories matching their filenames so Arduino IDE can open them independently.
+Each sketch is stored in a directory matching its filename so Arduino IDE can open it independently.
+
+## Navigation-only sketch
+
+Open [`maze_navigation.ino`](maze_navigation/maze_navigation.ino), select **Raspberry Pi Pico**, and install **MPU6050_light**. The sketch uses the same motor pins (GP0–GP3), MPU6050 I²C pins (GP8/GP9), front sonar (GP16/GP17), and left sonar (GP20/GP21). See the [wiring guide](docs/wiring.md) for power and echo voltage protection.
+
+Keep the robot still during MPU6050 calibration and raise the wheels for the first test. The robot starts driving after a three-second countdown without any serial commands. Use the **115200 baud** Serial Monitor to see range, yaw, and turn messages. Use a test course without black drop-off tiles. This sketch follows walls and has no floor-tile detection.
 
 ## Victim detection and kit dispenser
 
