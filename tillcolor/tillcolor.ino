@@ -1,0 +1,1487 @@
+#include <Arduino.h>
+#include <Wire.h>
+#include <MPU6050_light.h>
+#include <Adafruit_TCS34725.h>
+#include <EEPROM.h>
+#include <math.h>
+
+// ==========================================
+// GAUTAM - ROBOCUP RESCUE MAZE
+// RASPBERRY PI PICO
+// ==========================================
+
+enum TileType {
+  WHITE_TILE,
+  BLACK_TILE,
+  BLUE_TILE
+};
+
+struct ColorProfile {
+  float clear;
+  float bluePercent;
+  bool saved;
+};
+
+struct SavedCalibration {
+  uint32_t magic;
+  uint16_t version;
+  uint16_t blackClearMax;
+  uint16_t blueClearMin;
+  uint16_t blueClearMax;
+  uint16_t bluePercentMin10;
+  uint16_t bluePercentMax10;
+  uint32_t checksum;
+};
+
+// Explicit prototypes for Arduino IDE
+TileType readTile();
+uint32_t calibrationChecksum(const SavedCalibration &data);
+bool validSavedCalibration(const SavedCalibration &data);
+void captureColorProfile(const char *name, ColorProfile &profile);
+
+// ==========================================
+// MOTOR PINS
+// ==========================================
+
+#define L1 0
+#define L2 1
+#define R1 2
+#define R2 3
+
+// ==========================================
+// I2C PINS
+// MPU6050 + TCS34725
+// ==========================================
+
+#define I2C_SDA 8
+#define I2C_SCL 9
+
+// ==========================================
+// ULTRASONIC PINS
+// ==========================================
+
+#define FRONT_TRIG 16
+#define FRONT_ECHO 17
+
+#define LEFT_TRIG 20
+#define LEFT_ECHO 21
+
+#ifndef LED_BUILTIN
+#define LED_BUILTIN 25
+#endif
+
+// ==========================================
+// SENSOR OBJECTS
+// ==========================================
+
+MPU6050 mpu(Wire);
+
+Adafruit_TCS34725 tcs(
+  TCS34725_INTEGRATIONTIME_50MS,
+  TCS34725_GAIN_4X
+);
+
+// ==========================================
+// MOTOR SETTINGS
+// ==========================================
+
+int baseSpeed = 100;
+int turnSpeed = 110;
+
+// ==========================================
+// ULTRASONIC SETTINGS
+// ==========================================
+
+float targetWall = 12.0;
+float frontStop = 12.0;
+float leftOpening = 30.0;
+float wallFoundDistance = 25.0;
+
+// ==========================================
+// WALL FOLLOWING SETTINGS
+// ==========================================
+
+float wallKp = 4.0;
+float wallKd = 1.5;
+
+float previousWallError = 0;
+
+// ==========================================
+// MPU HEADING SETTINGS
+// ==========================================
+
+float headingKp = 2.0;
+float headingKd = 0.5;
+float wallHeadingKp = 0.5;
+
+float targetHeading = 0;
+float previousHeadingError = 0;
+
+// Change to -1 if MPU Z decreases
+// during a physical left turn.
+const int LEFT_GYRO_SIGN = 1;
+
+// ==========================================
+// TURN SETTINGS
+// ==========================================
+
+const float TURN_ANGLE = 86.0;
+
+const unsigned long leftAlignTime = 750;
+const unsigned long searchTimeout = 5000;
+const unsigned long turnCooldown = 500;
+
+unsigned long lastTurnTime = 0;
+unsigned long ignoreLeftUntil = 0;
+
+// ==========================================
+// COLOR THRESHOLDS
+// Updated during calibration
+// ==========================================
+
+int BLACK_CLEAR_MAX = 500;
+
+int BLUE_CLEAR_MIN = 650;
+int BLUE_CLEAR_MAX = 1200;
+
+float BLUE_PERCENT_MIN = 55.0;
+float BLUE_PERCENT_MAX = 75.0;
+
+// ==========================================
+// EEPROM SETTINGS
+// ==========================================
+
+const uint32_t CALIBRATION_MAGIC = 0x54435331UL;
+const uint16_t CALIBRATION_VERSION = 1;
+const int EEPROM_BYTES = 256;
+
+// ==========================================
+// CALIBRATION CHECKSUM
+// ==========================================
+
+uint32_t calibrationChecksum(const SavedCalibration &data) {
+  return 0x63E7D2A1UL ^ data.magic ^
+    ((uint32_t)data.version << 16 | data.blackClearMax) ^
+    ((uint32_t)data.blueClearMin << 16 | data.blueClearMax) ^
+    ((uint32_t)data.bluePercentMin10 << 16 |
+     data.bluePercentMax10);
+}
+
+bool validSavedCalibration(const SavedCalibration &data) {
+  return data.magic == CALIBRATION_MAGIC &&
+    data.version == CALIBRATION_VERSION &&
+    data.checksum == calibrationChecksum(data) &&
+    data.blackClearMax > 0 &&
+    data.blackClearMax < data.blueClearMin &&
+    data.blueClearMin < data.blueClearMax &&
+    data.bluePercentMin10 > 0 &&
+    data.bluePercentMin10 < data.bluePercentMax10 &&
+    data.bluePercentMax10 <= 1000;
+}
+
+// ==========================================
+// LOAD COLOR CALIBRATION
+// ==========================================
+
+void loadColorCalibration() {
+  SavedCalibration data = {};
+
+  EEPROM.get(0, data);
+
+  if (!validSavedCalibration(data)) {
+    Serial.println(
+      "No saved color calibration; using sketch defaults."
+    );
+    return;
+  }
+
+  BLACK_CLEAR_MAX = data.blackClearMax;
+  BLUE_CLEAR_MIN = data.blueClearMin;
+  BLUE_CLEAR_MAX = data.blueClearMax;
+  BLUE_PERCENT_MIN = data.bluePercentMin10 / 10.0f;
+  BLUE_PERCENT_MAX = data.bluePercentMax10 / 10.0f;
+
+  Serial.println(
+    "Saved color calibration loaded from flash."
+  );
+}
+
+// ==========================================
+// SAVE COLOR CALIBRATION
+// ==========================================
+
+bool saveColorCalibration() {
+  SavedCalibration data = {};
+
+  data.magic = CALIBRATION_MAGIC;
+  data.version = CALIBRATION_VERSION;
+  data.blackClearMax = BLACK_CLEAR_MAX;
+  data.blueClearMin = BLUE_CLEAR_MIN;
+  data.blueClearMax = BLUE_CLEAR_MAX;
+
+  data.bluePercentMin10 =
+    (uint16_t)roundf(BLUE_PERCENT_MIN * 10.0f);
+
+  data.bluePercentMax10 =
+    (uint16_t)roundf(BLUE_PERCENT_MAX * 10.0f);
+
+  data.checksum = calibrationChecksum(data);
+
+  if (!validSavedCalibration(data)) {
+    Serial.println(
+      "Calculated thresholds are invalid; recapture all three colors."
+    );
+    return false;
+  }
+
+  EEPROM.put(0, data);
+
+  return EEPROM.commit();
+}
+
+// ==========================================
+// COLOR DETECTION SETTINGS
+// ==========================================
+
+const int COLOR_CONFIRM_COUNT = 2;
+const int BLACK_CLEAR_CONFIRM = 5;
+
+// ==========================================
+// COLOR STATE
+// ==========================================
+
+int blueCount = 0;
+int blackCount = 0;
+
+bool blueHandled = false;
+bool blackLock = false;
+
+int blackWhiteCount = 0;
+
+bool blackForwardClearEnabled = false;
+unsigned long blackForwardStart = 0;
+
+const unsigned long BLACK_REARM_FORWARD_MS = 500;
+
+// ==========================================
+// BLACK TILE ESCAPE SETTINGS
+// ==========================================
+
+const unsigned long BLACK_REVERSE_MIN = 500;
+const unsigned long BLACK_REVERSE_MAX = 1200;
+
+// ==========================================
+// VARIABLE SPEED MOTOR CONTROL
+// Same pin polarity as your movement test
+// ==========================================
+
+void setMotors(int leftSpeed, int rightSpeed) {
+  leftSpeed = constrain(leftSpeed, -255, 255);
+  rightSpeed = constrain(rightSpeed, -255, 255);
+
+  // LEFT MOTOR
+  if (leftSpeed > 0) {
+    analogWrite(L1, 0);
+    analogWrite(L2, leftSpeed);
+  }
+  else if (leftSpeed < 0) {
+    analogWrite(L2, 0);
+    analogWrite(L1, -leftSpeed);
+  }
+  else {
+    analogWrite(L1, 0);
+    analogWrite(L2, 0);
+  }
+
+  // RIGHT MOTOR
+  if (rightSpeed > 0) {
+    analogWrite(R1, 0);
+    analogWrite(R2, rightSpeed);
+  }
+  else if (rightSpeed < 0) {
+    analogWrite(R2, 0);
+    analogWrite(R1, -rightSpeed);
+  }
+  else {
+    analogWrite(R1, 0);
+    analogWrite(R2, 0);
+  }
+}
+
+// ==========================================
+// YOUR TESTED MOVEMENT FUNCTIONS
+// ==========================================
+
+void forward() {
+  analogWrite(L1, 0);
+  analogWrite(L2, baseSpeed);
+
+  analogWrite(R1, 0);
+  analogWrite(R2, baseSpeed);
+}
+
+void backward() {
+  analogWrite(L2, 0);
+  analogWrite(L1, baseSpeed);
+
+  analogWrite(R2, 0);
+  analogWrite(R1, baseSpeed);
+}
+
+void left() {
+  // Your tested LEFT turn
+  analogWrite(L1, 0);
+  analogWrite(L2, turnSpeed);
+
+  analogWrite(R2, 0);
+  analogWrite(R1, turnSpeed);
+}
+
+void right() {
+  // Your tested RIGHT turn
+  analogWrite(L2, 0);
+  analogWrite(L1, turnSpeed);
+
+  analogWrite(R1, 0);
+  analogWrite(R2, turnSpeed);
+}
+
+void stopMotors() {
+  setMotors(0, 0);
+}
+
+// ==========================================
+// ULTRASONIC FUNCTIONS
+// ==========================================
+
+float readDistance(int trig, int echo) {
+  digitalWrite(trig, LOW);
+  delayMicroseconds(2);
+
+  digitalWrite(trig, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trig, LOW);
+
+  unsigned long duration =
+    pulseIn(echo, HIGH, 25000);
+
+  if (duration == 0) {
+    return 200;
+  }
+
+  float distance = duration * 0.0343 / 2.0;
+
+  if (distance < 2 || distance > 200) {
+    return 200;
+  }
+
+  return distance;
+}
+
+float readFront() {
+  return readDistance(FRONT_TRIG, FRONT_ECHO);
+}
+
+float readLeft() {
+  return readDistance(LEFT_TRIG, LEFT_ECHO);
+}
+
+// ==========================================
+// MPU FUNCTIONS
+// ==========================================
+
+void updateMPU() {
+  mpu.update();
+}
+
+void startStraightHeading() {
+  updateMPU();
+
+  targetHeading = mpu.getAngleZ();
+
+  previousHeadingError = 0;
+  previousWallError = 0;
+}
+
+// ==========================================
+// MPU CONTROLLED FORWARD MOVEMENT
+// ==========================================
+
+void forwardMPU() {
+  updateMPU();
+
+  float error =
+    LEFT_GYRO_SIGN *
+    (targetHeading - mpu.getAngleZ());
+
+  float derivative =
+    error - previousHeadingError;
+
+  float correction =
+    headingKp * error +
+    headingKd * derivative;
+
+  previousHeadingError = error;
+
+  correction = constrain(
+    correction, -35.0f, 35.0f
+  );
+
+  int leftSpeed = baseSpeed + correction;
+  int rightSpeed = baseSpeed - correction;
+
+  leftSpeed = constrain(leftSpeed, 60, 160);
+  rightSpeed = constrain(rightSpeed, 60, 160);
+
+  setMotors(leftSpeed, rightSpeed);
+}
+
+// ==========================================
+// GYRO CONTROLLED TURNS
+// ==========================================
+
+bool gyroTurn(float degrees, bool leftTurn) {
+  updateMPU();
+
+  float startAngle = mpu.getAngleZ();
+  unsigned long startTime = millis();
+
+  if (leftTurn) {
+    left();
+    Serial.println("TURN LEFT");
+  }
+  else {
+    right();
+    Serial.println("TURN RIGHT");
+  }
+
+  int direction = leftTurn
+    ? LEFT_GYRO_SIGN
+    : -LEFT_GYRO_SIGN;
+
+  bool completed = false;
+
+  while (millis() - startTime < 4000) {
+    updateMPU();
+
+    float turned =
+      direction * (mpu.getAngleZ() - startAngle);
+
+    if (turned >= degrees - 2.0) {
+      completed = true;
+      break;
+    }
+
+    delay(3);
+  }
+
+  stopMotors();
+  delay(150);
+
+  lastTurnTime = millis();
+
+  startStraightHeading();
+
+  if (!completed) {
+    Serial.println("TURN TIMEOUT");
+  }
+
+  return completed;
+}
+
+bool turnLeft() {
+  return gyroTurn(TURN_ANGLE, true);
+}
+
+bool turnRight() {
+  return gyroTurn(TURN_ANGLE, false);
+}
+
+// ==========================================
+// COLOR SENSOR READING
+// ==========================================
+
+TileType readTile() {
+  uint16_t r, g, b, c;
+
+  tcs.getRawData(&r, &g, &b, &c);
+
+  float bluePercent = 0;
+
+  if (c > 0) {
+    bluePercent = (b * 100.0) / c;
+  }
+
+  TileType tile = WHITE_TILE;
+
+  if (
+    c >= BLUE_CLEAR_MIN &&
+    c <= BLUE_CLEAR_MAX &&
+    bluePercent >= BLUE_PERCENT_MIN &&
+    bluePercent <= BLUE_PERCENT_MAX
+  ) {
+    tile = BLUE_TILE;
+  }
+  else if (c <= BLACK_CLEAR_MAX) {
+    tile = BLACK_TILE;
+  }
+  else {
+    tile = WHITE_TILE;
+  }
+
+  Serial.print("R: ");
+  Serial.print(r);
+
+  Serial.print(" G: ");
+  Serial.print(g);
+
+  Serial.print(" B: ");
+  Serial.print(b);
+
+  Serial.print(" C: ");
+  Serial.print(c);
+
+  Serial.print(" Blue%: ");
+  Serial.print(bluePercent, 1);
+
+  if (tile == BLUE_TILE) {
+    Serial.println(" -> BLUE TILE");
+  }
+  else if (tile == BLACK_TILE) {
+    Serial.println(" -> BLACK TILE");
+  }
+  else {
+    Serial.println(" -> WHITE TILE");
+  }
+
+  return tile;
+}
+
+// ==========================================
+// BLUE TILE ACTION
+// STOP 5 SEC + BLINK LED
+// FORWARD 1.5 SEC
+// ==========================================
+
+void handleBlueTile() {
+  stopMotors();
+
+  Serial.println("BLUE TILE DETECTED");
+  Serial.println("WAITING 5 SECONDS");
+
+  unsigned long startTime = millis();
+
+  while (millis() - startTime < 5000) {
+    digitalWrite(LED_BUILTIN, HIGH);
+    delay(250);
+
+    digitalWrite(LED_BUILTIN, LOW);
+    delay(250);
+
+    updateMPU();
+  }
+
+  digitalWrite(LED_BUILTIN, LOW);
+
+  startStraightHeading();
+
+  Serial.println("FORWARD 1500 MS");
+
+  unsigned long moveStart = millis();
+
+  while (millis() - moveStart < 1500) {
+    updateMPU();
+
+    float front = readFront();
+
+    if (front < frontStop) {
+      stopMotors();
+      Serial.println("BLUE EXIT FRONT BLOCKED");
+      break;
+    }
+
+    forwardMPU();
+    delay(5);
+  }
+
+  stopMotors();
+
+  previousWallError = 0;
+  previousHeadingError = 0;
+
+  Serial.println("RESUMING LEFT WALL FOLLOWING");
+}
+
+// ==========================================
+// BLACK TILE ACTION
+// REVERSE + TWO RIGHT TURNS
+// ==========================================
+
+void handleBlackTile() {
+  stopMotors();
+
+  Serial.println("BLACK TILE DETECTED");
+
+  blackLock = true;
+  blackForwardClearEnabled = false;
+  blackForwardStart = 0;
+  blackWhiteCount = 0;
+
+  delay(150);
+
+  Serial.println("REVERSING OFF BLACK TILE");
+
+  unsigned long reverseStart = millis();
+  int reverseClearCount = 0;
+
+  while (
+    millis() - reverseStart < BLACK_REVERSE_MAX
+  ) {
+    updateMPU();
+
+    backward();
+
+    TileType tile = readTile();
+
+    if (tile == WHITE_TILE) {
+      reverseClearCount++;
+    }
+    else {
+      reverseClearCount = 0;
+    }
+
+    if (
+      millis() - reverseStart >= BLACK_REVERSE_MIN &&
+      reverseClearCount >= BLACK_CLEAR_CONFIRM
+    ) {
+      break;
+    }
+  }
+
+  stopMotors();
+  delay(200);
+
+  Serial.println("RIGHT TURN 1");
+
+  if (!turnRight()) {
+    stopMotors();
+    Serial.println("RIGHT TURN 1 FAILED");
+    return;
+  }
+
+  delay(200);
+
+  Serial.println("RIGHT TURN 2");
+
+  if (!turnRight()) {
+    stopMotors();
+    Serial.println("RIGHT TURN 2 FAILED");
+    return;
+  }
+
+  stopMotors();
+  delay(150);
+
+  startStraightHeading();
+
+  blackForwardClearEnabled = true;
+  blackForwardStart = 0;
+
+  Serial.println("BLACK U TURN COMPLETE");
+  Serial.println("BLACK DETECTION LOCKED");
+}
+
+// ==========================================
+// COLOR DETECTION + ACTIONS
+// ==========================================
+
+bool checkColor() {
+  TileType tile = readTile();
+
+  // BLACK LOCK MANAGEMENT
+  if (blackLock) {
+    if (
+      blackForwardClearEnabled &&
+      blackForwardStart != 0 &&
+      millis() - blackForwardStart >=
+        BLACK_REARM_FORWARD_MS &&
+      tile == WHITE_TILE
+    ) {
+      blackWhiteCount++;
+
+      if (
+        blackWhiteCount >= BLACK_CLEAR_CONFIRM
+      ) {
+        blackLock = false;
+        blackForwardClearEnabled = false;
+        blackForwardStart = 0;
+        blackWhiteCount = 0;
+
+        Serial.println("BLACK TILE CLEARED");
+        Serial.println("BLACK DETECTION REARMED");
+      }
+    }
+    else {
+      blackWhiteCount = 0;
+    }
+  }
+
+  // BLUE TILE
+  if (tile == BLUE_TILE) {
+    blueCount++;
+    blackCount = 0;
+
+    if (
+      blueCount >= COLOR_CONFIRM_COUNT &&
+      !blueHandled
+    ) {
+      blueHandled = true;
+      handleBlueTile();
+      return true;
+    }
+  }
+
+  // BLACK TILE
+  else if (tile == BLACK_TILE) {
+    blackCount++;
+    blueCount = 0;
+    blueHandled = false;
+
+    if (
+      blackCount >= COLOR_CONFIRM_COUNT &&
+      !blackLock
+    ) {
+      handleBlackTile();
+      return true;
+    }
+  }
+
+  // WHITE TILE
+  else {
+    blueCount = 0;
+    blackCount = 0;
+    blueHandled = false;
+  }
+
+  return false;
+}
+
+// ==========================================
+// LEFT WALL FOLLOWING
+// ==========================================
+
+void followLeftWall(float leftDist) {
+  updateMPU();
+
+  float wallError =
+    leftDist - targetWall;
+
+  float wallDerivative =
+    wallError - previousWallError;
+
+  float wallCorrection =
+    wallKp * wallError +
+    wallKd * wallDerivative;
+
+  previousWallError = wallError;
+
+  float headingError =
+    LEFT_GYRO_SIGN *
+    (targetHeading - mpu.getAngleZ());
+
+  float headingCorrection =
+    wallHeadingKp * headingError;
+
+  float totalCorrection =
+    wallCorrection + headingCorrection;
+
+  totalCorrection = constrain(
+    totalCorrection, -40.0f, 40.0f
+  );
+
+  int leftSpeed = baseSpeed + totalCorrection;
+  int rightSpeed = baseSpeed - totalCorrection;
+
+  leftSpeed = constrain(leftSpeed, 60, 160);
+  rightSpeed = constrain(rightSpeed, 60, 160);
+
+  setMotors(leftSpeed, rightSpeed);
+}
+
+// ==========================================
+// TRACK FORWARD MOTION FOR BLACK REARM
+// ==========================================
+
+void recordForwardMotion() {
+  if (
+    blackLock &&
+    blackForwardClearEnabled &&
+    blackForwardStart == 0
+  ) {
+    blackForwardStart = millis();
+  }
+}
+
+// ==========================================
+// TIMED FORWARD MOVEMENT
+// ==========================================
+
+bool moveForward(unsigned long duration) {
+  unsigned long startTime = millis();
+
+  while (millis() - startTime < duration) {
+    updateMPU();
+
+    if (checkColor()) {
+      stopMotors();
+      return false;
+    }
+
+    float front = readFront();
+
+    if (front < frontStop) {
+      stopMotors();
+      return false;
+    }
+
+    forwardMPU();
+    recordForwardMotion();
+
+    delay(5);
+  }
+
+  stopMotors();
+
+  return true;
+}
+
+// ==========================================
+// SEARCH FOR NEW LEFT WALL
+// ==========================================
+
+void findLeftWall() {
+  Serial.println("SEARCHING FOR LEFT WALL");
+
+  startStraightHeading();
+
+  unsigned long startTime = millis();
+  int wallConfirmations = 0;
+
+  while (millis() - startTime < searchTimeout) {
+    updateMPU();
+
+    if (checkColor()) {
+      stopMotors();
+      return;
+    }
+
+    float front = readFront();
+
+    delay(35);
+
+    float leftDist = readLeft();
+
+    if (front < frontStop) {
+      stopMotors();
+      return;
+    }
+
+    if (leftDist <= wallFoundDistance) {
+      wallConfirmations++;
+    }
+    else {
+      wallConfirmations = 0;
+    }
+
+    if (wallConfirmations >= 2) {
+      stopMotors();
+      Serial.println("LEFT WALL FOUND");
+      return;
+    }
+
+    forwardMPU();
+    recordForwardMotion();
+  }
+
+  stopMotors();
+
+  ignoreLeftUntil = millis() + 700;
+}
+
+// ==========================================
+// LEFT OPENING MANEUVER
+// ==========================================
+
+void takeLeftOpening() {
+  Serial.println("LEFT OPENING DETECTED");
+
+  if (!moveForward(leftAlignTime)) {
+    return;
+  }
+
+  delay(80);
+
+  if (!turnLeft()) {
+    return;
+  }
+
+  findLeftWall();
+}
+
+// ==========================================
+// COLOR CALIBRATION PROFILES
+// ==========================================
+
+ColorProfile whiteProfile = {};
+ColorProfile blueProfile = {};
+ColorProfile blackProfile = {};
+
+// ==========================================
+// CAPTURE COLOR PROFILE
+// ==========================================
+
+void captureColorProfile(
+  const char *name,
+  ColorProfile &profile
+) {
+  stopMotors();
+
+  profile = {};
+
+  const int samples = 20;
+
+  float clearSum = 0;
+  float bluePercentSum = 0;
+
+  Serial.print("Keep the sensor over ");
+  Serial.print(name);
+  Serial.println(" for about 1 second...");
+
+  for (int i = 0; i < samples; i++) {
+    uint16_t r, g, b, c;
+
+    tcs.getRawData(&r, &g, &b, &c);
+
+    if (c == 0 || 100.0f * b / c > 100.0f) {
+      Serial.println(
+        "Invalid color reading. Check sensor position and capture this color again."
+      );
+      return;
+    }
+
+    clearSum += c;
+    bluePercentSum += 100.0f * b / c;
+
+    updateMPU();
+  }
+
+  profile.clear = clearSum / samples;
+  profile.bluePercent = bluePercentSum / samples;
+  profile.saved = true;
+
+  Serial.print(name);
+
+  Serial.print("  C:");
+  Serial.print(profile.clear, 0);
+
+  Serial.print("  Blue%:");
+  Serial.println(profile.bluePercent, 1);
+}
+
+// ==========================================
+// CALCULATE COLOR THRESHOLDS
+// ==========================================
+
+bool calculateColorThresholds(
+  int &blackMax,
+  int &blueMin,
+  int &blueMax,
+  float &bluePctMin,
+  float &bluePctMax
+) {
+  if (
+    !whiteProfile.saved ||
+    !blueProfile.saved ||
+    !blackProfile.saved
+  ) {
+    Serial.println(
+      "Capture WHITE, BLUE, and BLACK first."
+    );
+    return false;
+  }
+
+  float otherBlueMax = fmaxf(
+    whiteProfile.bluePercent,
+    blackProfile.bluePercent
+  );
+
+  if (!(
+    blackProfile.clear < blueProfile.clear &&
+    blueProfile.clear < whiteProfile.clear &&
+    blueProfile.bluePercent > otherBlueMax
+  )) {
+    Serial.println(
+      "Samples do not fit C: BLACK < BLUE < WHITE and Blue%: BLUE highest."
+    );
+
+    Serial.println(
+      "Check lighting and sensor height, then capture again."
+    );
+
+    return false;
+  }
+
+  float blackBlueGap =
+    blueProfile.clear - blackProfile.clear;
+
+  float blueWhiteGap =
+    whiteProfile.clear - blueProfile.clear;
+
+  float bluePercentGap =
+    blueProfile.bluePercent - otherBlueMax;
+
+  blackMax = (int)roundf(
+    blackProfile.clear + 0.35f * blackBlueGap
+  );
+
+  blueMin = (int)roundf(
+    blackProfile.clear + 0.65f * blackBlueGap
+  );
+
+  blueMax = (int)roundf(
+    blueProfile.clear + 0.65f * blueWhiteGap
+  );
+
+  bluePctMin =
+    otherBlueMax + 0.50f * bluePercentGap;
+
+  bluePctMax = fminf(
+    100.0f,
+    blueProfile.bluePercent + 0.50f * bluePercentGap
+  );
+
+  return true;
+}
+
+// ==========================================
+// PRINT COLOR THRESHOLDS
+// ==========================================
+
+void printColorThresholds(
+  int blackMax,
+  int blueMin,
+  int blueMax,
+  float bluePctMin,
+  float bluePctMax
+) {
+  Serial.println("Calculated color thresholds:");
+
+  Serial.print("BLACK_CLEAR_MAX = ");
+  Serial.println(blackMax);
+
+  Serial.print("BLUE_CLEAR_MIN = ");
+  Serial.println(blueMin);
+
+  Serial.print("BLUE_CLEAR_MAX = ");
+  Serial.println(blueMax);
+
+  Serial.print("BLUE_PERCENT_MIN = ");
+  Serial.println(bluePctMin, 1);
+
+  Serial.print("BLUE_PERCENT_MAX = ");
+  Serial.println(bluePctMax, 1);
+}
+
+// ==========================================
+// COLOR CALIBRATION MODE
+// ==========================================
+
+void runColorCalibration() {
+  stopMotors();
+
+  whiteProfile = {};
+  blueProfile = {};
+  blackProfile = {};
+
+  Serial.println();
+  Serial.println("COLOR CALIBRATION - ROBOT STOPPED");
+
+  Serial.println(
+    "b = capture BLUE, w = capture WHITE, k = capture BLACK"
+  );
+
+  Serial.println(
+    "s = SAVE TO FLASH AND START THE ROBOT"
+  );
+
+  Serial.println(
+    "p = preview thresholds, r = clear current samples"
+  );
+
+  Serial.println(
+    "Capture each tile at the normal sensor height and lighting."
+  );
+
+  Serial.println(
+    "After all three captures, put the robot on the WHITE starting tile before sending s."
+  );
+
+  unsigned long lastReminder = millis();
+
+  while (true) {
+    updateMPU();
+
+    if (
+      Serial &&
+      millis() - lastReminder >= 5000UL
+    ) {
+      Serial.println(
+        "WAITING: b=BLUE, w=WHITE, k=BLACK, s=save and start"
+      );
+
+      lastReminder = millis();
+    }
+
+    if (!Serial.available()) {
+      delay(5);
+      continue;
+    }
+
+    char command = (char)Serial.read();
+
+    if (command >= 'A' && command <= 'Z') {
+      command += 'a' - 'A';
+    }
+
+    if (
+      command == '\r' ||
+      command == '\n' ||
+      command == ' ' ||
+      command == '\t'
+    ) {
+      continue;
+    }
+
+    if (command == 'w') {
+      captureColorProfile("WHITE", whiteProfile);
+    }
+
+    else if (command == 'b') {
+      captureColorProfile("BLUE", blueProfile);
+    }
+
+    else if (command == 'k') {
+      captureColorProfile("BLACK", blackProfile);
+    }
+
+    else if (command == 'r') {
+      whiteProfile = {};
+      blueProfile = {};
+      blackProfile = {};
+
+      Serial.println(
+        "Samples cleared. Capture b, w, and k again."
+      );
+    }
+
+    else if (command == 'p' || command == 's') {
+      int blackMax;
+      int blueMin;
+      int blueMax;
+
+      float bluePctMin;
+      float bluePctMax;
+
+      if (!calculateColorThresholds(
+        blackMax,
+        blueMin,
+        blueMax,
+        bluePctMin,
+        bluePctMax
+      )) {
+        continue;
+      }
+
+      printColorThresholds(
+        blackMax,
+        blueMin,
+        blueMax,
+        bluePctMin,
+        bluePctMax
+      );
+
+      if (command == 'p') {
+        continue;
+      }
+
+      int previousBlackMax = BLACK_CLEAR_MAX;
+      int previousBlueMin = BLUE_CLEAR_MIN;
+      int previousBlueMax = BLUE_CLEAR_MAX;
+
+      float previousBluePctMin = BLUE_PERCENT_MIN;
+      float previousBluePctMax = BLUE_PERCENT_MAX;
+
+      BLACK_CLEAR_MAX = blackMax;
+      BLUE_CLEAR_MIN = blueMin;
+      BLUE_CLEAR_MAX = blueMax;
+      BLUE_PERCENT_MIN = bluePctMin;
+      BLUE_PERCENT_MAX = bluePctMax;
+
+      if (!saveColorCalibration()) {
+        BLACK_CLEAR_MAX = previousBlackMax;
+        BLUE_CLEAR_MIN = previousBlueMin;
+        BLUE_CLEAR_MAX = previousBlueMax;
+        BLUE_PERCENT_MIN = previousBluePctMin;
+        BLUE_PERCENT_MAX = previousBluePctMax;
+
+        Serial.println(
+          "SAVE FAILED - ROBOT STILL STOPPED. Correct the samples if needed, then send s to retry."
+        );
+
+        continue;
+      }
+
+      Serial.println(
+        "CALIBRATION SAVED TO PICO FLASH"
+      );
+
+      Serial.println(
+        "Place robot on the WHITE starting tile. Starting in 3 seconds..."
+      );
+
+      unsigned long countdownStart = millis();
+
+      while (
+        millis() - countdownStart < 3000UL
+      ) {
+        updateMPU();
+        delay(5);
+      }
+
+      break;
+    }
+
+    else {
+      Serial.println(
+        "Use b, w, k to capture colors, then s to save and start."
+      );
+    }
+  }
+
+  blueCount = 0;
+  blackCount = 0;
+  blueHandled = false;
+
+  blackLock = false;
+  blackWhiteCount = 0;
+  blackForwardClearEnabled = false;
+  blackForwardStart = 0;
+
+  startStraightHeading();
+  stopMotors();
+
+  Serial.println(
+    "CALIBRATION COMPLETE - STARTING MAZE NAVIGATION"
+  );
+}
+
+// ==========================================
+// SETUP
+// ==========================================
+
+void setup() {
+  // MOTOR SETUP
+  pinMode(L1, OUTPUT);
+  pinMode(L2, OUTPUT);
+  pinMode(R1, OUTPUT);
+  pinMode(R2, OUTPUT);
+
+  stopMotors();
+
+  // USB SERIAL
+  Serial.begin(115200);
+
+  unsigned long serialWaitStart = millis();
+
+  while (
+    !Serial &&
+    millis() - serialWaitStart < 8000UL
+  ) {
+    delay(10);
+  }
+
+  delay(200);
+
+  Serial.println(
+    "PICO MAZE - STARTUP COLOR CALIBRATION"
+  );
+
+  // EEPROM
+  EEPROM.begin(EEPROM_BYTES);
+  loadColorCalibration();
+
+  // LED
+  pinMode(LED_BUILTIN, OUTPUT);
+  digitalWrite(LED_BUILTIN, LOW);
+
+  // ULTRASONIC
+  pinMode(FRONT_TRIG, OUTPUT);
+  pinMode(FRONT_ECHO, INPUT);
+
+  pinMode(LEFT_TRIG, OUTPUT);
+  pinMode(LEFT_ECHO, INPUT);
+
+  digitalWrite(FRONT_TRIG, LOW);
+  digitalWrite(LEFT_TRIG, LOW);
+
+  // I2C
+  Serial.println("STARTING MPU6050");
+
+  Wire.setSDA(I2C_SDA);
+  Wire.setSCL(I2C_SCL);
+  Wire.begin();
+
+  delay(500);
+
+  // MPU6050
+  byte status = mpu.begin();
+
+  Serial.print("MPU STATUS: ");
+  Serial.println(status);
+
+  if (status != 0) {
+    stopMotors();
+
+    while (true) {
+      Serial.println(
+        "MPU FAILED - CHECK MPU6050 WIRING ON GP8/GP9 AND RESET."
+      );
+      delay(1000);
+    }
+  }
+
+  Serial.println("KEEP ROBOT STILL");
+
+  delay(1000);
+
+  mpu.calcOffsets();
+
+  Serial.println("MPU READY");
+
+  // TCS34725
+  if (!tcs.begin(TCS34725_ADDRESS, &Wire)) {
+    stopMotors();
+
+    while (true) {
+      Serial.println(
+        "COLOR SENSOR FAILED - CHECK TCS34725 WIRING ON GP8/GP9 AND RESET."
+      );
+      delay(1000);
+    }
+  }
+
+  Serial.println("COLOR SENSOR READY");
+
+  // Wait for calibration before navigation.
+  runColorCalibration();
+
+  Serial.println(
+    "Send c while running to stop and recalibrate."
+  );
+}
+
+// ==========================================
+// MAIN LOOP
+// ==========================================
+
+void loop() {
+  if (Serial.available()) {
+    char command = (char)Serial.read();
+
+    if (command == 'c' || command == 'C') {
+      runColorCalibration();
+      return;
+    }
+  }
+
+  updateMPU();
+
+  // COLOR HAS PRIORITY
+  if (checkColor()) {
+    stopMotors();
+    return;
+  }
+
+  float front = readFront();
+
+  delay(35);
+
+  float leftDist = readLeft();
+
+  Serial.print("FRONT: ");
+  Serial.print(front);
+
+  Serial.print(" | LEFT: ");
+  Serial.print(leftDist);
+
+  Serial.print(" | YAW: ");
+  Serial.println(mpu.getAngleZ());
+
+  // FRONT BLOCKED
+  if (front < frontStop) {
+    stopMotors();
+
+    delay(100);
+
+    leftDist = readLeft();
+
+    if (leftDist > leftOpening) {
+      Serial.println("FRONT BLOCKED LEFT OPEN");
+
+      if (turnLeft()) {
+        findLeftWall();
+      }
+    }
+    else {
+      Serial.println("FRONT AND LEFT BLOCKED");
+
+      if (!turnRight()) {
+        stopMotors();
+        return;
+      }
+
+      delay(100);
+
+      float newFront = readFront();
+
+      if (newFront < frontStop) {
+        Serial.println("DEAD END");
+        turnRight();
+      }
+    }
+
+    return;
+  }
+
+  // LEFT OPENING
+  if (
+    leftDist > leftOpening &&
+    millis() - lastTurnTime > turnCooldown &&
+    (long)(millis() - ignoreLeftUntil) >= 0
+  ) {
+    takeLeftOpening();
+    return;
+  }
+
+  // LEFT WALL FOLLOWING
+  if (leftDist <= leftOpening) {
+    followLeftWall(leftDist);
+    recordForwardMotion();
+  }
+  else {
+    forwardMPU();
+    recordForwardMotion();
+  }
+
+  delay(25);
+}
