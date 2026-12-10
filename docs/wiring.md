@@ -2,6 +2,10 @@
 
 This diagram matches the Raspberry Pi Pico (RP2040) pin assignments in [final_maze.ino](../final_maze/final_maze.ino). Pico header pins are physical positions on the 40-pin board. The USB connector is at the top when viewing the component side.
 
+![Labeled Pico maze wiring diagram showing PCB 5 V power and GP15 directly to WS2812B DIN](pico-maze-wiring.svg)
+
+[Open the full-size wiring image](pico-maze-wiring.svg)
+
 ## Signal connections
 
 ```mermaid
