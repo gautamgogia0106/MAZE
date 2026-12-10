@@ -86,6 +86,7 @@ void captureColorProfile(const char *name, ColorProfile &profile);
 // MOTOR PINS
 // ==========================================
 
+// PWM polarity matches the motor leads on the tested robot.
 #define L1 0
 #define L2 1
 #define R1 2
@@ -311,7 +312,7 @@ const unsigned long BLACK_REVERSE_MAX = 1200;
 
 // ==========================================
 // VARIABLE SPEED MOTOR CONTROL
-// Same pin polarity as your movement test
+// Same motor polarity as the movement test
 // ==========================================
 
 void setMotors(int leftSpeed, int rightSpeed) {
@@ -320,30 +321,30 @@ void setMotors(int leftSpeed, int rightSpeed) {
 
   // LEFT MOTOR
   if (leftSpeed > 0) {
-    analogWrite(L1, 0);
-    analogWrite(L2, leftSpeed);
+    analogWrite(L2, 0);
+    analogWrite(L1, leftSpeed);
   }
   else if (leftSpeed < 0) {
-    analogWrite(L2, 0);
-    analogWrite(L1, -leftSpeed);
+    analogWrite(L1, 0);
+    analogWrite(L2, -leftSpeed);
   }
   else {
-    analogWrite(L1, 0);
     analogWrite(L2, 0);
+    analogWrite(L1, 0);
   }
 
   // RIGHT MOTOR
   if (rightSpeed > 0) {
-    analogWrite(R1, 0);
-    analogWrite(R2, rightSpeed);
+    analogWrite(R2, 0);
+    analogWrite(R1, rightSpeed);
   }
   else if (rightSpeed < 0) {
-    analogWrite(R2, 0);
-    analogWrite(R1, -rightSpeed);
+    analogWrite(R1, 0);
+    analogWrite(R2, -rightSpeed);
   }
   else {
-    analogWrite(R1, 0);
     analogWrite(R2, 0);
+    analogWrite(R1, 0);
   }
 }
 
@@ -352,14 +353,6 @@ void setMotors(int leftSpeed, int rightSpeed) {
 // ==========================================
 
 void forward() {
-  analogWrite(L1, 0);
-  analogWrite(L2, baseSpeed);
-
-  analogWrite(R1, 0);
-  analogWrite(R2, baseSpeed);
-}
-
-void backward() {
   analogWrite(L2, 0);
   analogWrite(L1, baseSpeed);
 
@@ -367,22 +360,30 @@ void backward() {
   analogWrite(R1, baseSpeed);
 }
 
-void left() {
-  // Your tested LEFT turn
+void backward() {
   analogWrite(L1, 0);
-  analogWrite(L2, turnSpeed);
+  analogWrite(L2, baseSpeed);
 
-  analogWrite(R2, 0);
-  analogWrite(R1, turnSpeed);
+  analogWrite(R1, 0);
+  analogWrite(R2, baseSpeed);
 }
 
-void right() {
-  // Your tested RIGHT turn
+void left() {
+  // Your tested LEFT turn
   analogWrite(L2, 0);
   analogWrite(L1, turnSpeed);
 
   analogWrite(R1, 0);
   analogWrite(R2, turnSpeed);
+}
+
+void right() {
+  // Your tested RIGHT turn
+  analogWrite(L1, 0);
+  analogWrite(L2, turnSpeed);
+
+  analogWrite(R2, 0);
+  analogWrite(R1, turnSpeed);
 }
 
 void stopMotors() {

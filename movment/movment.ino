@@ -1,6 +1,7 @@
 #include <Arduino.h>
 
 // LEFT MOTOR
+// PWM polarity matches the motor leads on the tested robot.
 #define L1 0
 #define L2 1
 
@@ -56,39 +57,39 @@ void loop() {
 }
 
 void forward() {
-  analogWrite(L1, 0);
-  analogWrite(L2, motorSpeed);
-  analogWrite(R1, 0);
-  analogWrite(R2, motorSpeed);
-}
-
-void backward() {
   analogWrite(L2, 0);
   analogWrite(L1, motorSpeed);
   analogWrite(R2, 0);
   analogWrite(R1, motorSpeed);
 }
 
-void left() {
-  // Left motor backward, right motor forward.
-   analogWrite(L1, 0);
-  analogWrite(L2, turnSpeed);
-  analogWrite(R2, 0);
-  analogWrite(R1, turnSpeed);
+void backward() {
+  analogWrite(L1, 0);
+  analogWrite(L2, motorSpeed);
+  analogWrite(R1, 0);
+  analogWrite(R2, motorSpeed);
 }
 
-void right() {
-  // Left motor forward, right motor backward.
-
+void left() {
+  // Left motor backward, right motor forward.
    analogWrite(L2, 0);
   analogWrite(L1, turnSpeed);
   analogWrite(R1, 0);
   analogWrite(R2, turnSpeed);
 }
 
-void stopMotors() {
-  analogWrite(L1, 0);
-  analogWrite(L2, 0);
-  analogWrite(R1, 0);
+void right() {
+  // Left motor forward, right motor backward.
+
+   analogWrite(L1, 0);
+  analogWrite(L2, turnSpeed);
   analogWrite(R2, 0);
+  analogWrite(R1, turnSpeed);
+}
+
+void stopMotors() {
+  analogWrite(L2, 0);
+  analogWrite(L1, 0);
+  analogWrite(R2, 0);
+  analogWrite(R1, 0);
 }

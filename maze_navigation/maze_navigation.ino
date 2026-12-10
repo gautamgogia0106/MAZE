@@ -3,6 +3,7 @@
 #include <MPU6050_light.h>
 
 // Left-wall navigation using front and left sonar and MPU6050 heading.
+// PWM polarity matches the motor leads on the tested robot.
 #define L1 0
 #define L2 1
 #define R1 2
@@ -43,49 +44,49 @@ void setMotors(int leftSpeed, int rightSpeed) {
 
   // LEFT MOTOR
   if (leftSpeed > 0) {
-    analogWrite(L1, 0);
-    analogWrite(L2, leftSpeed);
+    analogWrite(L2, 0);
+    analogWrite(L1, leftSpeed);
   }
   else if (leftSpeed < 0) {
-    analogWrite(L2, 0);
-    analogWrite(L1, -leftSpeed);
+    analogWrite(L1, 0);
+    analogWrite(L2, -leftSpeed);
   }
   else {
-    analogWrite(L1, 0);
     analogWrite(L2, 0);
+    analogWrite(L1, 0);
   }
 
   // RIGHT MOTOR
   if (rightSpeed > 0) {
-    analogWrite(R1, 0);
-    analogWrite(R2, rightSpeed);
+    analogWrite(R2, 0);
+    analogWrite(R1, rightSpeed);
   }
   else if (rightSpeed < 0) {
-    analogWrite(R2, 0);
-    analogWrite(R1, -rightSpeed);
+    analogWrite(R1, 0);
+    analogWrite(R2, -rightSpeed);
   }
   else {
-    analogWrite(R1, 0);
     analogWrite(R2, 0);
+    analogWrite(R1, 0);
   }
 }
 
 void left() {
   // Your tested LEFT turn
-  analogWrite(L1, 0);
-  analogWrite(L2, turnSpeed);
-
-  analogWrite(R2, 0);
-  analogWrite(R1, turnSpeed);
-}
-
-void right() {
-  // Your tested RIGHT turn
   analogWrite(L2, 0);
   analogWrite(L1, turnSpeed);
 
   analogWrite(R1, 0);
   analogWrite(R2, turnSpeed);
+}
+
+void right() {
+  // Your tested RIGHT turn
+  analogWrite(L1, 0);
+  analogWrite(L2, turnSpeed);
+
+  analogWrite(R2, 0);
+  analogWrite(R1, turnSpeed);
 }
 
 void stopMotors() {

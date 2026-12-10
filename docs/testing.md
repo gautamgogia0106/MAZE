@@ -20,7 +20,7 @@ Test one sketch at a time on the Raspberry Pi Pico. Complete each stage before u
 
 1. Upload with the wheels raised. The sketch waits about two seconds, then cycles through forward, reverse, left, and right. Each command runs for two seconds with a one-second stop between commands.
 2. Compare each Serial Monitor message to the wheel motion. Both wheels should drive the robot forward during `FORWARD` and backward during `BACKWARD`. During `LEFT` and `RIGHT`, the wheels should drive in opposite directions and produce the named turn.
-3. If a direction is wrong, turn off power and check the affected motor polarity and the driver input mapping. Repeat all four directions after any wiring change. Turn off motor power when finished because this sketch repeats continuously.
+3. Use the latest movement build, which corrects the reported direction reversal on both motors. Keep the existing motor lead connections for this build. If a direction still looks wrong, turn off power and check the affected motor polarity and driver input mapping. Repeat all four directions after any wiring change. Turn off motor power when finished because this sketch repeats continuously.
 
 **Pass when** all four directions match and both motors stop between commands.
 
@@ -39,7 +39,7 @@ Test one sketch at a time on the Raspberry Pi Pico. Complete each stage before u
 ## 3. Tile color and maze navigation
 
 **Sketch** [tillcolor.ino](../tillcolor/tillcolor.ino)  
-**Hardware** Add the downward-facing TCS34725 to the MPU6050 I²C bus. **Libraries** Install `MPU6050_light`, `Adafruit TCS34725`, and `Seeed Arduino SSCMA` as required by this sketch. Leave the vision and dispenser flags off for this stage.
+**Hardware** Add the downward-facing TCS34725 to the MPU6050 I²C bus. **Libraries** Install `MPU6050_light` and `Adafruit TCS34725`.
 
 1. Upload and wait for the color calibration prompt. At the sensor's mounted height, use `w` on white, `b` on blue, and `k` on black. Use `p` to preview the thresholds. If the sketch rejects them, check lighting and sensor height, then recapture.
 2. Put the robot on white and send `s` to save calibration and start the three-second countdown. Do the first run with the wheels raised.
@@ -51,7 +51,7 @@ Test one sketch at a time on the Raspberry Pi Pico. Complete each stage before u
 ## 4. Final maze integration
 
 **Sketch** [final_maze.ino](../final_maze/final_maze.ino)  
-**Hardware** Add the WS2812B strip, Grove Vision AI V2 with OV5647, and the MG90 dispenser. **Libraries** Use the Stage 3 libraries plus `Adafruit NeoPixel`. Set `STRIP_PIXEL_COUNT` to your installed count. See the [vision and dispenser guide](victim-vision.md).
+**Hardware** Add the WS2812B strip, Grove Vision AI V2 with OV5647, and the MG90 dispenser. **Libraries** Use the Stage 3 libraries plus `Adafruit NeoPixel` and `Seeed Arduino SSCMA`. Set `STRIP_PIXEL_COUNT` to your installed count. See the [vision and dispenser guide](victim-vision.md).
 
 1. **Test the strip first.** Leave `VICTIM_VISION_ENABLED` and `KIT_DISPENSER_ENABLED` off and upload. Verify green on power-up, purple during color calibration, and green when navigation begins. Repeat the Stage 3 tile tests. This sketch shows solid blue on the status pixels during the five-second blue stop.
 2. **Test vision with no kits loaded.** Deploy your three-class Grove model and confirm the numeric IDs in SenseCraft AI. Set `VICTIM_VISION_ENABLED` to `true`, keep dispensing disabled, and re-upload. Recalibrate the floor colors. Present your Φ, Ψ, and Ω markers at the normal driving distance. Include a nearby wall within the configured left sonar range and test blank walls and unrelated shapes.

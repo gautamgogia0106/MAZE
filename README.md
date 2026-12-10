@@ -24,7 +24,7 @@ Flash one UF2 at a time to the **Raspberry Pi Pico (RP2040)** and finish each st
 3. [03-tillcolor.uf2](firmware/03-tillcolor.uf2) — Verify calibration and blue/black tile behavior.
 4. [04-final_maze.uf2](firmware/04-final_maze.uf2) — Verify the WS2812B strip and full navigation. This build uses the repository defaults with victim vision and the MG90 dispenser disabled.
 
-The UF2s were built from the sketch sources at [`f71947a`](https://github.com/gautamgogia0106/MAZE/commit/f71947ae73242f22082ada1eb021241b3504ac43). To flash, hold **BOOTSEL** while connecting the Pico by USB and copy the selected file onto **RPI-RP2**. Use **115200 baud** in Serial Monitor.
+These builds use the corrected motor polarity for the tested robot. Stage 3 uses the camera-free tile-color sketch. To flash, hold **BOOTSEL** while connecting the Pico by USB and copy the selected file onto **RPI-RP2**. Use **115200 baud** in Serial Monitor.
 
 ## Build and upload
 
