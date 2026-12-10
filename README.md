@@ -8,6 +8,12 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 | [tillcolor/tillcolor.ino](tillcolor/tillcolor.ino) | Autonomous maze navigation and interactive color calibration |
 | [movment/movment.ino](movment/movment.ino) | Repeating forward, reverse, left, and right motor test |
 
+## Wiring diagram
+
+![Pico maze robot wiring diagram showing the shared PCB 5 V rail and direct GP15-to-WS2812B DIN connection](docs/pico-maze-wiring.png)
+
+[Open the full-resolution PNG](docs/pico-maze-wiring.png) · [Read the wiring guide](docs/wiring.md)
+
 ## Build and upload
 
 1. In Arduino IDE Preferences, add the Arduino-Pico package index to **Additional Boards Manager URLs**. [Arduino-Pico installation guide](https://github.com/earlephilhower/arduino-pico/blob/master/docs/install.rst)
