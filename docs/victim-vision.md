@@ -21,7 +21,7 @@ Connect the OV5647 ribbon to the Grove module with power disconnected and check 
 
 Connect the strip’s 5 V pad to a regulated 5 V supply sized for the number of pixels, and join strip ground, level shifter ground, and Pico ground. For the 74AHCT125 channel, connect its active-low enable to ground, its input to GP15, and its output to the 330 Ω resistor near the strip DIN. Add a 500–1000 µF capacitor rated for at least 6.3 V between strip 5 V and ground. Observe capacitor polarity and use the input end of the strip. The Pico GPIO drives data only. [WS2812B wiring reference](https://learn.adafruit.com/adafruit-neopixel-uberguide/basic-connections)
 
-For a strip revision that accepts 3.3 V data at 5 V, GP15 can drive DIN through the 330 Ω resistor directly. See the [direct data option](wiring.md#ws2812b-data).
+For a strip revision that accepts 3.3 V data at 5 V, connect GP15 directly to DIN with a short data wire. The 330 Ω series resistor is optional for this connection. See the [direct data option](wiring.md#ws2812b-data).
 
 Install **Adafruit NeoPixel** in Arduino IDE. Set `STRIP_PIXEL_COUNT` to the number of pixels you are driving (default eight, minimum two). `STRIP_BRIGHTNESS` sets the brightness (default 48 of 255). Use a short strip segment if you only need a status indicator.
 
