@@ -1,0 +1,21 @@
+﻿# Pico Maze Robot
+
+Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It follows the left wall using front and left ultrasonic sensors, uses an MPU6050 to hold its heading and measure turns, and uses a TCS34725 to detect floor tiles.
+
+| Sketch | Purpose |
+| --- | --- |
+| [tillcolor/tillcolor.ino](tillcolor/tillcolor.ino) | Autonomous maze navigation and interactive color calibration |
+| [movment/movment.ino](movment/movment.ino) | Repeating forward, reverse, left, and right motor test |
+
+## Build and upload
+
+1. In Arduino IDE Preferences, add the Arduino-Pico package index to **Additional Boards Manager URLs**. [Arduino-Pico installation guide](https://github.com/earlephilhower/arduino-pico/blob/master/docs/install.rst)
+   
+   `https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json`
+2. In Boards Manager, install **Raspberry Pi Pico/RP2040/RP2350** by Earle F. Philhower, III. Select **Raspberry Pi Pico** under Tools > Board.
+3. In Library Manager, install **MPU6050_light** and **Adafruit TCS34725**. Accept any requested dependencies. The Arduino-Pico core supplies Wire and EEPROM. The motor test only needs the board core.
+4. Connect the hardware using the [wiring guide](docs/wiring.md). Open one sketch at a time and select the Pico's port. For the initial upload, hold **BOOTSEL** while plugging in the Pico by USB and use the UF2 upload option if the serial port is unavailable.
+5. Upload `movment.ino` first with the wheels raised. After about two seconds it starts cycling through four directions at two seconds each, with a one-second stop between them. Verify each direction against the Serial Monitor at **115200 baud**.
+6. Upload `tillcolor.ino`. Keep the robot still while the gyro measures offsets, then follow the [calibration and operation guide](docs/operation.md) before running it on the maze.
+
+Both sketches are stored in directories matching their filenames so Arduino IDE can open them independently.
