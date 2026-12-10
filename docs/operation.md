@@ -32,6 +32,10 @@ A missed front echo pauses forward motion and triggers a retry after 35 ms. The 
 
 During recovery, `final_maze` shows amber on the status pixels. `tillcolor` and `maze_navigation` light the built-in LED. The Serial Monitor logs recovery progress. A persistent sensor failure, unconfirmed black-tile clearance, or unresolved turn can keep the robot stationary. A reset is unnecessary when valid measurements return.
 
+## Speed settings
+
+Normal navigation cruises at up to a nominal PWM of 125. With a valid front distance, it tapers toward PWM 100 in the last 20 cm before the 12 cm front stop threshold. Turns use PWM 120. Timed left-opening alignment, new-wall search, blue-tile exit and black-tile backing use a nominal PWM of 100. Retest stopping distance and turn overshoot on your own floor before running the course at full speed.
+
 ## Tuning and troubleshooting
 
 | Symptom | Check |

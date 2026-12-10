@@ -18,7 +18,7 @@ Test one sketch at a time on the Raspberry Pi Pico. Complete each stage before u
 **Sketch** [movment.ino](../movment/movment.ino)  
 **Hardware** Pico, motor driver, and both motors. **Library** Arduino-Pico board core only.
 
-1. Upload with the wheels raised. The sketch waits about two seconds, then cycles through forward, reverse, left, and right. Each command runs for two seconds with a one-second stop between commands.
+1. Upload with the wheels raised. The sketch waits about two seconds, then cycles through forward, reverse, left, and right. Each command runs for two seconds with a one-second stop between commands. The new test runs straight moves at PWM 125 and turns at PWM 120.
 2. Compare each Serial Monitor message to the wheel motion. Both wheels should drive the robot forward during `FORWARD` and backward during `BACKWARD`. During `LEFT` and `RIGHT`, the wheels should drive in opposite directions and produce the named turn.
 3. Use the latest movement build, which corrects the reported direction reversal on both motors. Keep the existing motor lead connections for this build. If a direction still looks wrong, turn off power and check the affected motor polarity and driver input mapping. Repeat all four directions after any wiring change. Turn off motor power when finished because this sketch repeats continuously.
 
@@ -31,7 +31,7 @@ Test one sketch at a time on the Raspberry Pi Pico. Complete each stage before u
 
 1. Upload with the wheels raised. Keep the chassis still through gyro startup. Navigation starts after the three-second countdown without a serial command.
 2. Place a flat target in front of each ultrasonic sensor in turn. Check that the corresponding `FRONT` or `LEFT` distance changes in Serial Monitor. Turn the chassis gently by hand and check that `YAW` responds. If the physical left turn decreases MPU Z, set `LEFT_GYRO_SIGN` to `-1` and re-upload.
-3. On the floor, test a straight left wall first. The default wall distance is about 12 cm. Then test a confirmed left opening, a blocked front, and a dead end. Check that stops and turns match the course and that the robot finds the next left wall.
+3. On the floor, test a straight left wall first. The default wall distance is about 12 cm. In a clear corridor the nominal cruising PWM reaches 125. It tapers toward PWM 100 within 20 cm of the front stop threshold. Verify that it still stops and turns cleanly before increasing either speed again. Then test a confirmed left opening, a blocked front, and a dead end. Check that stops and turns match the course and that the robot finds the next left wall.
 4. With the wheels raised, try a front-sonar miss by pointing the sensor into an area without an echo. Look for `FRONT SONAR UNKNOWN`. Restore a clear, measurable front target beyond the stopping threshold and check for automatic recovery. During this isolated check, keep the left side closed so the robot does not select an alternative turn. Verify an unknown left reading by itself does not trigger a left turn.
 
 **Pass when** the robot follows the left wall, handles the course turns, and can recover from a temporary missed front reading without a reset.

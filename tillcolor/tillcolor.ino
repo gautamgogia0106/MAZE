@@ -86,8 +86,10 @@ Adafruit_TCS34725 tcs(
 // MOTOR SETTINGS
 // ==========================================
 
-int baseSpeed = 100;
-int turnSpeed = 110;
+int baseSpeed = 125;
+const int maneuverSpeed = 100;
+const int maxDrivePWM = 170;
+int turnSpeed = 120;
 
 // ==========================================
 // ULTRASONIC SETTINGS
@@ -95,6 +97,7 @@ int turnSpeed = 110;
 
 float targetWall = 12.0;
 float frontStop = 12.0;
+const float frontSlowZone = 20.0f;
 float leftOpening = 30.0;
 float wallFoundDistance = 25.0;
 
@@ -323,10 +326,10 @@ void forward() {
 
 void backward() {
   analogWrite(L1, 0);
-  analogWrite(L2, baseSpeed);
+  analogWrite(L2, maneuverSpeed);
 
   analogWrite(R1, 0);
-  analogWrite(R2, baseSpeed);
+  analogWrite(R2, maneuverSpeed);
 }
 
 void left() {
@@ -439,7 +442,12 @@ void startStraightHeading() {
 // ==========================================
 
 
-void forwardMPU() {
+int speedForFrontDistance(float frontDistance) {
+  float clearance = constrain((frontDistance - frontStop) / frontSlowZone, 0.0f, 1.0f);
+  return maneuverSpeed + (baseSpeed - maneuverSpeed) * clearance;
+}
+
+void forwardMPU(int driveSpeed) {
   updateMPU();
 
   float error =
@@ -459,11 +467,11 @@ void forwardMPU() {
     correction, -35.0f, 35.0f
   );
 
-  int leftSpeed = baseSpeed + correction;
-  int rightSpeed = baseSpeed - correction;
+  int leftSpeed = driveSpeed + correction;
+  int rightSpeed = driveSpeed - correction;
 
-  leftSpeed = constrain(leftSpeed, 60, 160);
-  rightSpeed = constrain(rightSpeed, 60, 160);
+  leftSpeed = constrain(leftSpeed, 60, maxDrivePWM);
+  rightSpeed = constrain(rightSpeed, 60, maxDrivePWM);
 
   setMotors(leftSpeed, rightSpeed);
 }
@@ -635,7 +643,7 @@ void handleBlueTile() {
       break;
     }
 
-    forwardMPU();
+    forwardMPU(maneuverSpeed);
     delay(5);
   }
 
@@ -849,7 +857,7 @@ bool checkColor() {
 // LEFT WALL FOLLOWING
 // ==========================================
 
-void followLeftWall(float leftDist) {
+void followLeftWall(float leftDist, int driveSpeed) {
   updateMPU();
 
   float wallError =
@@ -878,11 +886,11 @@ void followLeftWall(float leftDist) {
     totalCorrection, -40.0f, 40.0f
   );
 
-  int leftSpeed = baseSpeed + totalCorrection;
-  int rightSpeed = baseSpeed - totalCorrection;
+  int leftSpeed = driveSpeed + totalCorrection;
+  int rightSpeed = driveSpeed - totalCorrection;
 
-  leftSpeed = constrain(leftSpeed, 60, 160);
-  rightSpeed = constrain(rightSpeed, 60, 160);
+  leftSpeed = constrain(leftSpeed, 60, maxDrivePWM);
+  rightSpeed = constrain(rightSpeed, 60, maxDrivePWM);
 
   setMotors(leftSpeed, rightSpeed);
 }
@@ -923,7 +931,7 @@ bool moveForward(unsigned long duration) {
       return false;
     }
 
-    forwardMPU();
+    forwardMPU(maneuverSpeed);
     recordForwardMotion();
 
     delay(5);
@@ -976,7 +984,7 @@ void findLeftWall() {
       return;
     }
 
-    forwardMPU();
+    forwardMPU(maneuverSpeed);
     recordForwardMotion();
   }
 
@@ -1567,13 +1575,15 @@ void loop() {
     return;
   }
 
+  int driveSpeed = speedForFrontDistance(front);
+
   // LEFT WALL FOLLOWING
   if (leftDist != NO_ECHO && leftDist <= leftOpening) {
-    followLeftWall(leftDist);
+    followLeftWall(leftDist, driveSpeed);
     recordForwardMotion();
   }
   else {
-    forwardMPU();
+    forwardMPU(driveSpeed);
     recordForwardMotion();
   }
 
