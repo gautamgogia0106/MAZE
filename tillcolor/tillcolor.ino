@@ -390,6 +390,20 @@ void stopMotors() {
 // ULTRASONIC FUNCTIONS
 // ==========================================
 
+constexpr float NO_ECHO = -1.0f;
+constexpr unsigned long SONAR_RETRY_DELAY_MS = 35;
+bool navigationFault = false;
+
+void stopWithNavigationFault(const char *reason) {
+  stopMotors();
+  navigationFault = true;
+  pinMode(LED_BUILTIN, OUTPUT);
+  digitalWrite(LED_BUILTIN, HIGH);
+  Serial.print("NAVIGATION FAULT: ");
+  Serial.println(reason);
+  Serial.println("Motors locked. Inspect the robot and reset to retry.");
+}
+
 float readDistance(int trig, int echo) {
   digitalWrite(trig, LOW);
   delayMicroseconds(2);
@@ -402,24 +416,35 @@ float readDistance(int trig, int echo) {
     pulseIn(echo, HIGH, 25000);
 
   if (duration == 0) {
-    return 200;
+    return NO_ECHO;
   }
 
-  float distance = duration * 0.0343 / 2.0;
-
-  if (distance < 2 || distance > 200) {
-    return 200;
-  }
-
-  return distance;
+  // A short echo can indicate a very close obstacle. Keep its reading.
+  return duration * 0.0343f / 2.0f;
 }
 
 float readFront() {
-  return readDistance(FRONT_TRIG, FRONT_ECHO);
+  float distance = readDistance(FRONT_TRIG, FRONT_ECHO);
+  if (distance != NO_ECHO) {
+    return distance;
+  }
+
+  stopMotors();
+  delay(SONAR_RETRY_DELAY_MS);
+  distance = readDistance(FRONT_TRIG, FRONT_ECHO);
+  if (distance == NO_ECHO) {
+    stopWithNavigationFault("FRONT SONAR: TWO CONSECUTIVE MISSING ECHOES");
+  }
+  return distance;
 }
 
 float readLeft() {
-  return readDistance(LEFT_TRIG, LEFT_ECHO);
+  float distance = readDistance(LEFT_TRIG, LEFT_ECHO);
+  if (distance == NO_ECHO) {
+    delay(SONAR_RETRY_DELAY_MS);
+    distance = readDistance(LEFT_TRIG, LEFT_ECHO);
+  }
+  return distance;
 }
 
 // ==========================================
@@ -532,7 +557,8 @@ bool checkVictim(float leftDistance) {
 
   // While latched, keep polling even after leaving the wall so empty
   // frames can clear the latch. A timeout alone never clears it.
-  if (!victimSignalLatched && leftDistance > VICTIM_MAX_WALL_CM) {
+  if (!victimSignalLatched &&
+      (leftDistance == NO_ECHO || leftDistance > VICTIM_MAX_WALL_CM)) {
     return false;
   }
 
@@ -551,8 +577,15 @@ bool checkVictim(float leftDistance) {
     return false;
   }
 
-  if (victimClass < 0 || readVictimClass() != victimClass ||
-      readLeft() > VICTIM_MAX_WALL_CM) {
+  if (victimClass < 0 || readVictimClass() != victimClass) {
+    lastVisionPoll = millis();
+    return false;
+  }
+
+  // Keep the two ultrasonic bursts separated, even after a fast inference.
+  delay(SONAR_RETRY_DELAY_MS);
+  float confirmedDistance = readLeft();
+  if (confirmedDistance == NO_ECHO || confirmedDistance > VICTIM_MAX_WALL_CM) {
     lastVisionPoll = millis();
     return false;
   }
@@ -750,6 +783,9 @@ void handleBlueTile() {
 
     float front = readFront();
 
+    if (front == NO_ECHO) {
+      return;
+    }
     if (front < frontStop) {
       stopMotors();
       Serial.println("BLUE EXIT FRONT BLOCKED");
@@ -789,6 +825,7 @@ void handleBlackTile() {
 
   unsigned long reverseStart = millis();
   int reverseClearCount = 0;
+  bool retreatConfirmed = false;
 
   while (
     millis() - reverseStart < BLACK_REVERSE_MAX
@@ -810,18 +847,22 @@ void handleBlackTile() {
       millis() - reverseStart >= BLACK_REVERSE_MIN &&
       reverseClearCount >= BLACK_CLEAR_CONFIRM
     ) {
+      retreatConfirmed = true;
       break;
     }
   }
 
   stopMotors();
+  if (!retreatConfirmed) {
+    stopWithNavigationFault("BLACK TILE: WHITE FLOOR NOT CONFIRMED AFTER RETREAT");
+    return;
+  }
   delay(200);
 
   Serial.println("RIGHT TURN 1");
 
   if (!turnRight()) {
-    stopMotors();
-    Serial.println("RIGHT TURN 1 FAILED");
+    stopWithNavigationFault("BLACK TILE: RIGHT TURN 1 FAILED");
     return;
   }
 
@@ -830,8 +871,7 @@ void handleBlackTile() {
   Serial.println("RIGHT TURN 2");
 
   if (!turnRight()) {
-    stopMotors();
-    Serial.println("RIGHT TURN 2 FAILED");
+    stopWithNavigationFault("BLACK TILE: RIGHT TURN 2 FAILED");
     return;
   }
 
@@ -1032,17 +1072,15 @@ void findLeftWall() {
     }
 
     float front = readFront();
-
-    delay(35);
-
-    float leftDist = readLeft();
-
     if (front < frontStop) {
       stopMotors();
       return;
     }
 
-    if (leftDist <= wallFoundDistance) {
+    delay(35);
+    float leftDist = readLeft();
+
+    if (leftDist != NO_ECHO && leftDist <= wallFoundDistance) {
       wallConfirmations++;
     }
     else {
@@ -1552,6 +1590,11 @@ void setup() {
 // ==========================================
 
 void loop() {
+  if (navigationFault) {
+    delay(25);
+    return;
+  }
+
   if (Serial.available()) {
     char command = (char)Serial.read();
 
@@ -1570,6 +1613,9 @@ void loop() {
   }
 
   float front = readFront();
+  if (front == NO_ECHO) {
+    return;
+  }
 
   delay(35);
 
@@ -1595,6 +1641,10 @@ void loop() {
     delay(100);
 
     leftDist = readLeft();
+    if (leftDist == NO_ECHO) {
+      Serial.println("LEFT SONAR UNKNOWN WITH FRONT BLOCKED; WAITING");
+      return;
+    }
 
     if (leftDist > leftOpening) {
       Serial.println("FRONT BLOCKED LEFT OPEN");
@@ -1615,7 +1665,7 @@ void loop() {
 
       float newFront = readFront();
 
-      if (newFront < frontStop) {
+      if (newFront != NO_ECHO && newFront < frontStop) {
         Serial.println("DEAD END");
         turnRight();
       }
@@ -1635,7 +1685,7 @@ void loop() {
   }
 
   // LEFT WALL FOLLOWING
-  if (leftDist <= leftOpening) {
+  if (leftDist != NO_ECHO && leftDist <= leftOpening) {
     followLeftWall(leftDist);
     recordForwardMotion();
   }

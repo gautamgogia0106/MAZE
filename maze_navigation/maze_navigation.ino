@@ -92,6 +92,20 @@ void stopMotors() {
   setMotors(0, 0);
 }
 
+constexpr float NO_ECHO = -1.0f;
+constexpr unsigned long SONAR_RETRY_DELAY_MS = 35;
+bool navigationFault = false;
+
+void stopWithNavigationFault(const char *reason) {
+  stopMotors();
+  navigationFault = true;
+  pinMode(LED_BUILTIN, OUTPUT);
+  digitalWrite(LED_BUILTIN, HIGH);
+  Serial.print("NAVIGATION FAULT: ");
+  Serial.println(reason);
+  Serial.println("Motors locked. Inspect the robot and reset to retry.");
+}
+
 float readDistance(int trig, int echo) {
   digitalWrite(trig, LOW);
   delayMicroseconds(2);
@@ -104,24 +118,35 @@ float readDistance(int trig, int echo) {
     pulseIn(echo, HIGH, 25000);
 
   if (duration == 0) {
-    return 200;
+    return NO_ECHO;
   }
 
-  float distance = duration * 0.0343 / 2.0;
-
-  if (distance < 2 || distance > 200) {
-    return 200;
-  }
-
-  return distance;
+  // A short echo can indicate a very close obstacle. Keep its reading.
+  return duration * 0.0343f / 2.0f;
 }
 
 float readFront() {
-  return readDistance(FRONT_TRIG, FRONT_ECHO);
+  float distance = readDistance(FRONT_TRIG, FRONT_ECHO);
+  if (distance != NO_ECHO) {
+    return distance;
+  }
+
+  stopMotors();
+  delay(SONAR_RETRY_DELAY_MS);
+  distance = readDistance(FRONT_TRIG, FRONT_ECHO);
+  if (distance == NO_ECHO) {
+    stopWithNavigationFault("FRONT SONAR: TWO CONSECUTIVE MISSING ECHOES");
+  }
+  return distance;
 }
 
 float readLeft() {
-  return readDistance(LEFT_TRIG, LEFT_ECHO);
+  float distance = readDistance(LEFT_TRIG, LEFT_ECHO);
+  if (distance == NO_ECHO) {
+    delay(SONAR_RETRY_DELAY_MS);
+    distance = readDistance(LEFT_TRIG, LEFT_ECHO);
+  }
+  return distance;
 }
 
 void updateMPU() {
@@ -296,17 +321,15 @@ void findLeftWall() {
     updateMPU();
 
     float front = readFront();
-
-    delay(35);
-
-    float leftDist = readLeft();
-
     if (front < frontStop) {
       stopMotors();
       return;
     }
 
-    if (leftDist <= wallFoundDistance) {
+    delay(35);
+    float leftDist = readLeft();
+
+    if (leftDist != NO_ECHO && leftDist <= wallFoundDistance) {
       wallConfirmations++;
     }
     else {
@@ -422,9 +445,17 @@ void setup() {
 }
 
 void loop() {
+  if (navigationFault) {
+    delay(25);
+    return;
+  }
+
   updateMPU();
 
   float front = readFront();
+  if (front == NO_ECHO) {
+    return;
+  }
 
   delay(35);
 
@@ -446,6 +477,10 @@ void loop() {
     delay(100);
 
     leftDist = readLeft();
+    if (leftDist == NO_ECHO) {
+      Serial.println("LEFT SONAR UNKNOWN WITH FRONT BLOCKED; WAITING");
+      return;
+    }
 
     if (leftDist > leftOpening) {
       Serial.println("FRONT BLOCKED LEFT OPEN");
@@ -466,7 +501,7 @@ void loop() {
 
       float newFront = readFront();
 
-      if (newFront < frontStop) {
+      if (newFront != NO_ECHO && newFront < frontStop) {
         Serial.println("DEAD END");
         turnRight();
       }
@@ -486,7 +521,7 @@ void loop() {
   }
 
   // LEFT WALL FOLLOWING
-  if (leftDist <= leftOpening) {
+  if (leftDist != NO_ECHO && leftDist <= leftOpening) {
     followLeftWall(leftDist);
   }
   else {

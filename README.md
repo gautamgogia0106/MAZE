@@ -32,7 +32,7 @@ Each sketch is stored in a directory matching its filename so Arduino IDE can op
 
 Open [`maze_navigation.ino`](maze_navigation/maze_navigation.ino), select **Raspberry Pi Pico**, and install **MPU6050_light**. The sketch uses the same motor pins (GP0–GP3), MPU6050 I²C pins (GP8/GP9), front sonar (GP16/GP17), and left sonar (GP20/GP21). See the [wiring guide](docs/wiring.md) for power and echo voltage protection.
 
-Keep the robot still during MPU6050 calibration and raise the wheels for the first test. The robot starts driving after a three-second countdown without any serial commands. Use the **115200 baud** Serial Monitor to see range, yaw, and turn messages. Use a test course without black drop-off tiles. This sketch follows walls and has no floor-tile detection.
+Keep the robot still during MPU6050 calibration and raise the wheels for the first test. The robot starts driving after a three-second countdown without any serial commands. Use the **115200 baud** Serial Monitor to see range, yaw, and turn messages. Use a test course without black drop-off tiles. This sketch follows walls and has no floor-tile detection. For front sonar lockout and left echo behavior, see [navigation faults](docs/operation.md#navigation-faults).
 
 ## Victim detection and kit dispenser
 

@@ -24,7 +24,13 @@ The sketch loads stored values at boot and still requires a fresh calibration be
 - **Normal driving** follows the left wall at a nominal 12 cm using proportional and derivative wall correction with gyro heading correction. A left reading above 30 cm is treated as an opening. The robot aligns forward for up to 750 ms before turning into an opening when the front is clear.
 - **Blocked front** stops forward travel below 12 cm. The robot turns left if open, otherwise right. If the front is still blocked after turning right, it attempts a second right turn.
 - **Blue** requires two consecutive detections. The robot stops for five seconds, then drives forward for up to 1.5 seconds while checking front clearance. The final maze sketch shows solid blue on its status pixels during the stop. The original `tillcolor` sketch blinks its built-in LED.
-- **Black** requires two consecutive detections. The robot reverses for 0.5–1.2 seconds, checking for five consecutive white readings, then attempts two right turns. After a successful U-turn, black detection rearms once forward driving has begun and five consecutive white readings are counted after the 500 ms rearm delay.
+- **Black** requires two consecutive detections. The robot reverses for at least 0.5 seconds and waits for five consecutive white readings, up to its 1.2 second reverse window. Only then does it attempt two right turns. If it cannot confirm white or either turn times out, the motors lock until reset. After a successful U-turn, black detection rearms once forward driving has begun and five consecutive white readings are counted after the 500 ms rearm delay.
+
+## Navigation faults
+
+A front reading without an echo stops the motors immediately after the sensor times out. The sketch waits 35 ms and retries once. A second miss locks the motors until reset. An open area with no reflecting surface within range can also cause this stop. A missed left reading is retried once. If it is still unknown, the robot holds heading when the front is clear and waits when the front is blocked. It does not use a missing left echo to start a turn or to confirm victim range.
+
+On a latched failure the Serial Monitor prints `NAVIGATION FAULT` and the cause. `final_maze` turns the status pixels amber. `tillcolor` and the navigation-only sketch turn the Pico's built-in LED solid on. Inspect the robot before resetting.
 
 ## Tuning and troubleshooting
 
@@ -34,7 +40,7 @@ The sketch loads stored values at boot and still requires a fresh calibration be
 | Wrong direction or turn timeout | Verify motor directions using the motor-only sketch. For a physical left turn, set LEFT_GYRO_SIGN to match the direction of change in MPU Z. Turns time out after four seconds. |
 | Turn overshoots or undershoots | Check gyro orientation and adjust TURN_ANGLE (86° by default) for the chassis and floor. |
 | Robot oscillates along a wall | Use serial distance and yaw readings to tune wallKp, wallKd, wallHeadingKp, and baseSpeed one at a time. |
-| Ultrasonic distance repeatedly reads 200 cm | Check power, trigger, echo, and alignment. A timeout or out-of-range reading is treated as 200 cm and can appear as open space. |
-| Blue or black is missed | Recalibrate on the actual tiles. Inspect the logged clear-channel and blue-percent values at driving height. If a black-tile turn times out, reset before continuing because the black detection lock can remain active. |
+| Front sonar fault or repeated `-1` on the left | Check power, trigger, echo, and alignment. The front stops and retries once, then locks the motors if the retry also misses. A left read that still misses after retry is unknown. |
+| Blue or black is missed | Recalibrate on the actual tiles. Inspect the logged clear-channel and blue-percent values at driving height. If the reverse never confirms white floor or either turn times out, inspect and reposition the robot before resetting the motor lock. |
 
 The current navigation uses a left-wall rule and does not maintain a maze map. Some layouts can lead it back through the same route.
