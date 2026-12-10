@@ -109,7 +109,9 @@ Module ECHO ── 10 kΩ ──┬── Pico input: GP17 for front or GP21 for
 
 ### WS2812B data
 
-For the 14-pin SN74AHCT125, use the following connections. Match any breakout's printed channel labels to the chip pins.
+**Direct data option.** If your strip revision accepts 3.3 V data at its actual 5 V supply voltage, bypass the buffer shown above. Connect **GP15 (physical pin 20) → 330 Ω resistor near DIN → strip DIN**, and connect the strip to regulated 5 V and common ground as shown. At 5 V, Worldsemi specifies a 3.15 V input-high minimum for WS2812B-V5/W, whereas older WS2812B devices specify 3.5 V. The listing alone may not identify the revision. Test the actual strip with the motors and servo running before relying on direct data wiring. This option applies only to the strip data line. Keep any required protection on 5 V ultrasonic ECHO outputs. [Worldsemi V5/W datasheet](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf#page=3) · [Earlier WS2812B datasheet](https://cdn.sparkfun.com/assets/e/6/1/f/4/WS2812B-LED-datasheet.pdf#page=4)
+
+**Buffered data option.** For the 14-pin SN74AHCT125, use the following connections. Match any breakout's printed channel labels to the chip pins.
 
 | Buffer pin | Connection |
 | --- | --- |
