@@ -17,7 +17,14 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 
 ## Robot test sequence
 
-Work through [movement → maze navigation → tile color → final maze](docs/testing.md). The guide lists the hardware, steps, and pass checks for each sketch.
+Flash one UF2 at a time to the **Raspberry Pi Pico (RP2040)** and finish each stage before moving on. See the [step-by-step test guide](docs/testing.md) for wiring, calibration, and pass checks.
+
+1. [01-movment.uf2](firmware/01-movment.uf2) — Verify motor directions and stops.
+2. [02-maze_navigation.uf2](firmware/02-maze_navigation.uf2) — Verify sonar, gyro, wall following, and turns.
+3. [03-tillcolor.uf2](firmware/03-tillcolor.uf2) — Verify calibration and blue/black tile behavior.
+4. [04-final_maze.uf2](firmware/04-final_maze.uf2) — Verify the WS2812B strip and full navigation. This build uses the repository defaults with victim vision and the MG90 dispenser disabled.
+
+The UF2s were built from the sketch sources at [`f71947a`](https://github.com/gautamgogia0106/MAZE/commit/f71947ae73242f22082ada1eb021241b3504ac43). To flash, hold **BOOTSEL** while connecting the Pico by USB and copy the selected file onto **RPI-RP2**. Use **115200 baud** in Serial Monitor.
 
 ## Build and upload
 
