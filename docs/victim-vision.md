@@ -35,7 +35,7 @@ Label or physically separate the first pixel so the referee can identify it as t
 ## Train and deploy the detector
 
 1. Mount the camera facing the left wall and frame markers at the rulebook height with the robot at its normal wall-following distance. Keep the camera's field of view below the wall top.
-2. Collect images with the installed OV5647. Train an SSCMA-compatible **object detection** model with the six classes below, in the exact numerical order. Label each valid ring target by the sum of all five ring values, including adjacent rings of the same color. Include all official marker types, rotations, valid ring combinations, and varied lighting. Use blank walls, unrelated symbols, and invalid ring sums as negative examples. Hold out images from different walls and lighting for validation.
+2. Collect images with the installed OV5647. Train an SSCMA-compatible **object detection** model with the three letter classes below, in the exact numerical order. Include rotated letters and varied lighting. Use blank walls, unrelated symbols, and cognitive rings as negative examples with no victim boxes. Hold out images from different walls and lighting for validation.
 3. Deploy the model over USB using [Seeed's custom model guide](https://wiki.seeedstudio.com/grove_vision_ai_v2_sscma/). Verify the actual numerical class IDs, bounding boxes, and 0–100 confidence scores in the preview before enabling the firmware. A stock camera demo model uses a different class map.
 4. Install **Seeed Arduino SSCMA** in Arduino IDE and accept its dependencies, including ArduinoJson if prompted. Set `VICTIM_VISION_ENABLED` to `true` in [`final_maze.ino`](../final_maze/final_maze.ino), then verify and upload the sketch as usual. Inference runs onboard during navigation.
 
@@ -44,16 +44,13 @@ Label or physically separate the first pixel so the referee can identify it as t
 | 0 | PHI (Φ), harmed | 2 |
 | 1 | PSI (Ψ), stable | 1 |
 | 2 | OMEGA (Ω), unharmed | 0 |
-| 3 | RING SUM 2, harmed | 2 |
-| 4 | RING SUM 1, stable | 1 |
-| 5 | RING SUM 0, unharmed | 0 |
 
-Ring values from black through blue are −2, −1, 0, +1 and +2 respectively for black, red, yellow, green and blue. The Pico consumes the trained detector's class ID. Model weights are hardware-dependent and must be trained and deployed before use.
+This firmware identifies the three letter victims. Use a three-class model and verify the numeric IDs on the Grove module before enabling the dispenser.
 
 ## Verify the signal and dispenser
 
 - Start with the wheels raised and the dispenser disabled. With a valid close left-wall reading, the robot stops for inference. Two consecutive results must agree at 80% confidence or higher, with a fresh close-range reading before signaling. The dedicated first pixel flashes red for five cycles while all status pixels are dark.
-- The default 12.5 cm limit is a side-wall range gate. Measure the actual distance to the target at the point the robot stops. A side-wall reading alone cannot prove the robot is within 15 cm of an off-axis target. Tune the mount and reduce the limit if needed. Check braking distance, rotating the actual 2026 markers and including invalid rings and unrelated symbols. If the motor driver coasts when both inputs go low, confirm that the chassis is fully stationary before the first flash and increase the settling time if needed.
-- The current camera covers the left wall during the main navigation loop. Three successful frames with **no reported boxes** rearm the signal after a victim. The latch suppresses continuous sightings. It cannot recognize a previously seen victim after leaving and revisiting the wall.
+- The default 12.5 cm limit is a side-wall range gate. Measure the actual distance to the target at the point the robot stops. A side-wall reading alone cannot prove the robot is within 15 cm of an off-axis target. Tune the mount and reduce the limit if needed. Check braking distance, rotating the actual 2026 markers and including cognitive rings and unrelated symbols. If the motor driver coasts when both inputs go low, confirm that the chassis is fully stationary before the first flash and increase the settling time if needed.
+- The current camera covers the left wall during the main navigation loop. Three successful frames with **no reported letter boxes** rearm the signal after a victim. The latch suppresses continuous sightings. It cannot recognize a previously seen victim after leaving and revisiting the wall.
 - For the MG90, test the gate unloaded first. Adjust `KIT_CLOSED_ANGLE`, `KIT_RELEASE_ANGLE`, and `KIT_SERVO_SETTLE_MS` to match your mechanism. The starter values are placeholders. Set `KIT_DISPENSER_ENABLED` to `true` only once one release-and-close sweep reliably drops one kit. Mount the chute toward the left wall and verify each kit lands entirely within 15 cm of the target. Load the number declared in `KITS_LOADED_AT_START` (eight or fewer). The remaining count tracks commanded drops and resets on a Pico reboot. It does not sense jams or empty slots.
 - An unavailable Grove module leaves navigation available and the identification LED off. Check startup for `VICTIM CAMERA READY` and use the Serial Monitor for bench tests. Hardware timing, model accuracy, and kit placement need on-robot checks. The existing serial-based startup still needs a physical competition start control under section 4.2.

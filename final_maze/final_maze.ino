@@ -27,7 +27,7 @@ constexpr unsigned long CHASSIS_SETTLE_MS = 120;
 constexpr unsigned long VICTIM_HALF_BLINK_MS = 500;
 constexpr int VICTIM_BLINK_COUNT = 5;
 constexpr int VICTIM_CLEAR_FRAMES = 3;
-constexpr int VICTIM_CLASS_COUNT = 6;
+constexpr int VICTIM_CLASS_COUNT = 3;
 
 // Keep disabled until one calibrated sweep releases exactly one kit.
 constexpr bool KIT_DISPENSER_ENABLED = false;
@@ -474,8 +474,8 @@ void beginVictimVision() {
   }
 }
 
-// -3 means boxes were present but none met the victim threshold.
-// -2 means inference failed; -1 means a successful frame contained no boxes.
+// -3 means letter boxes were below the confidence threshold.
+// -2 means inference failed; -1 means no supported letter boxes were present.
 int readVictimClass() {
   int status = victimVision.invoke(1, false, false);
   updateMPU();
@@ -486,13 +486,18 @@ int readVictimClass() {
 
   int target = -1;
   int bestScore = VICTIM_MIN_SCORE - 1;
+  bool hasLetterBox = false;
   for (const auto &box : victimVision.boxes()) {
-    if (box.target < VICTIM_CLASS_COUNT && box.score > bestScore) {
+    if (box.target >= VICTIM_CLASS_COUNT) {
+      continue;
+    }
+    hasLetterBox = true;
+    if (box.score > bestScore) {
       bestScore = box.score;
       target = box.target;
     }
   }
-  return target == -1 && !victimVision.boxes().empty() ? -3 : target;
+  return target == -1 && hasLetterBox ? -3 : target;
 }
 
 void dispenseVictimKits(int victimClass) {
@@ -500,7 +505,7 @@ void dispenseVictimKits(int victimClass) {
     return;
   }
 
-  const int kitsByClass[] = {2, 1, 0, 2, 1, 0};
+  const int kitsByClass[] = {2, 1, 0};
   int count = min(kitsByClass[victimClass], kitsRemaining);
   for (int i = 0; i < count; i++) {
     kitGate.write(KIT_RELEASE_ANGLE);
@@ -515,7 +520,7 @@ void dispenseVictimKits(int victimClass) {
 
 void signalVictim(int victimClass) {
   const char *labels[] = {
-    "PHI", "PSI", "OMEGA", "RING SUM 2", "RING SUM 1", "RING SUM 0"
+    "PHI", "PSI", "OMEGA"
   };
   Serial.print("VICTIM IDENTIFIED: ");
   Serial.println(labels[victimClass]);
