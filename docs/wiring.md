@@ -19,8 +19,6 @@ flowchart LR
     VISION["Grove Vision AI V2<br/>I2C address 0x62"]
     CAM["OV5647 camera<br/>Faces left wall"]
     SERVO["MG90 servo<br/>Kit dispenser"]
-    BUFFER["74AHCT125 channel 1"]
-    R330["330 ohm near DIN"]
     STRIP["5 V WS2812B strip<br/>Data input end"]
 
     PICO -->|"GP0 p1 and GP1 p2 → L1 and L2"| DRIVER
@@ -36,8 +34,7 @@ flowchart LR
     PICO ---|"Wire1: SDA GP6 p9, SCL GP7 p10"| VISION
     CAM ---|"CSI ribbon"| VISION
     PICO -->|"GP14 p19 → signal"| SERVO
-    PICO -->|"GP15 p20 → 1A"| BUFFER
-    BUFFER -->|"1Y"| R330 -->|"DIN"| STRIP
+    PICO -->|"GP15 p20 directly to DIN"| STRIP
 ```
 
 | Device | Device pin | Pico GPIO | Pico physical pin |
@@ -51,7 +48,7 @@ flowchart LR
 | MPU6050 and TCS34725 | SDA on both boards | GP8 | 11 |
 | MPU6050 and TCS34725 | SCL on both boards | GP9 | 12 |
 | MG90 | Signal | GP14 | 19 |
-| 74AHCT125 for WS2812B | 1A input | GP15 | 20 |
+| WS2812B strip | DIN, direct connection | GP15 | 20 |
 | Front ultrasonic | TRIG | GP16 | 21 |
 | Front ultrasonic | ECHO after any required level conversion | GP17 | 22 |
 | Left ultrasonic | TRIG | GP20 | 26 |
@@ -65,8 +62,7 @@ flowchart LR
 flowchart TD
     USB["Pico USB supply"] --> Pico["Raspberry Pi Pico"]
     GVUSB["Grove USB-C 5 V supply"] --> Grove["Grove Vision AI V2"] --> Cam["OV5647 via CSI"]
-    Five["Regulated 5 V accessory supply"] --> Strip["WS2812B +5 V"]
-    Five --> Buffer["74AHCT125 VCC pin 14"]
+    Five["Robot PCB regulated 5 V rail"] -->|"+5 V"| Strip["WS2812B strip"]
     Accessory["Sensor supply per module rating"] --> Ultra["Front and left ultrasonic VCC"]
     ServoRail["Regulated MG90 supply<br/>Voltage per servo label"] --> Servo["MG90 power"]
     MotorRail["Motor supply<br/>Voltage per driver and motors"] --> Driver["H-bridge motor supply input"]
@@ -76,7 +72,6 @@ flowchart TD
     Grove ---|"Grove GND"| Ground
     Five ---|"0 V"| Ground
     Strip ---|"GND"| Ground
-    Buffer ---|"GND pin 7"| Ground
     Accessory ---|"0 V"| Ground
     Ultra ---|"Both GND pins"| Ground
     ServoRail ---|"0 V"| Ground
@@ -107,27 +102,18 @@ Module ECHO ── 10 kΩ ──┬── Pico input: GP17 for front or GP21 for
 
 [HC-SR04 divider example](https://learn.adafruit.com/distance-measurement-ultrasound-hcsr04?view=all)
 
-### WS2812B data
+### WS2812B wiring from the robot PCB
 
-**Direct data option.** If your strip revision accepts 3.3 V data at its actual 5 V supply voltage, bypass the buffer shown above. Connect **GP15 (physical pin 20) → strip DIN**. With a short data wire, the series resistor is optional. If you add one to reduce signal ringing, place a 330 Ω resistor near DIN. Connect the strip to regulated 5 V and common ground as shown. At 5 V, Worldsemi specifies a 3.15 V input-high minimum for WS2812B-V5/W, whereas older WS2812B devices specify 3.5 V. The listing alone may not identify the revision. Test the actual strip with the motors and servo running before relying on direct data wiring. This option applies only to the strip data line. Keep any required protection on 5 V ultrasonic ECHO outputs. [Worldsemi V5/W datasheet](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf#page=3) · [Earlier WS2812B datasheet](https://cdn.sparkfun.com/assets/e/6/1/f/4/WS2812B-LED-datasheet.pdf#page=4)
-
-**Buffered data option.** For the 14-pin SN74AHCT125, use the following connections. Match any breakout's printed channel labels to the chip pins.
-
-| Buffer pin | Connection |
+| Strip pad | Connection |
 | --- | --- |
-| 1 (1OE) | Common GND, enabling channel 1 |
-| 2 (1A) | Pico GP15, physical pin 20 |
-| 3 (1Y) | 330 Ω resistor in series to strip DIN, close to DIN |
-| 7 (GND) | Common GND |
-| 14 (VCC) | Regulated 5 V |
-| 4, 10, 13 (unused OE) | 5 V to disable channels 2–4 |
-| 5, 9, 12 (unused inputs) | GND |
-| 6, 8, 11 (unused outputs) | Leave open |
+| 5V | Regulated 5 V output on the robot PCB |
+| GND | PCB ground, shared with Pico GND |
+| DIN | Pico GP15 (physical pin 20), directly |
 
-Connect a 100 nF bypass capacitor from buffer VCC to GND close to the chip. Connect a 500–1000 µF capacitor rated for at least 6.3 V across strip power and ground near the first pixel, respecting polarity. Use the strip end marked DIN and set `STRIP_PIXEL_COUNT` to your installed count. Pixel 0 is the red victim-identification light, and pixels 1 onward show robot status. [Buffer datasheet](https://www.ti.com/lit/ds/symlink/sn74ahct125.pdf) · [WS2812B wiring reference](https://learn.adafruit.com/adafruit-neopixel-uberguide/basic-connections)
+Use a short wire to the input end marked DIN. This build uses a direct data connection without a series resistor or level shifter. It relies on the installed strip accepting 3.3 V data while powered at 5 V. Verify that the strip stays stable when the motors start and the MG90 moves. Set `STRIP_PIXEL_COUNT` to the number of connected pixels. Pixel 0 is the dedicated red victim indicator. Pixels 1 onward show robot status. [Worldsemi V5/W input specifications](https://www.world-semi.com/web/userfiles/productfile/WS2812B_V5WDatasheet_V6.1_EN.pdf#page=3)
 
 ## First power-up
 
 1. With power off, check polarity and continuity from each module ground back to the common ground. Check that the positive power rails are isolated as intended.
-2. Test the power rails before attaching the Pico signal leads. Verify the ultrasonic ECHO and I²C interface voltages at the Pico side. Confirm proper voltage at both the WS2812B strip and its buffer.
+2. Test the power rails before attaching the Pico signal leads. Verify the ultrasonic ECHO and I²C interface voltages at the Pico side. Confirm 5 V at the WS2812B strip from the PCB.
 3. With the wheels raised and the kit gate unloaded, verify both motors using the [motor test sketch](../movment/movment.ino). Then use the [victim vision guide](victim-vision.md) to verify the strip, camera and servo before running the robot.
