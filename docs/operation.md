@@ -23,7 +23,7 @@ The sketch loads stored values at boot and still requires a fresh calibration be
 
 - **Normal driving** follows the left wall at a nominal 12 cm using proportional and derivative wall correction with gyro heading correction. A left reading above 30 cm is treated as an opening. The robot aligns forward for up to 750 ms before turning into an opening when the front is clear.
 - **Blocked front** stops forward travel below 12 cm. The robot turns left if open, otherwise right. If the front is still blocked after turning right, it attempts a second right turn.
-- **Blue** requires two consecutive detections. The robot stops and blinks for five seconds, then drives forward for up to 1.5 seconds while checking front clearance.
+- **Blue** requires two consecutive detections. The robot stops for five seconds, then drives forward for up to 1.5 seconds while checking front clearance. The final maze sketch shows solid blue on its status pixels during the stop. The original `tillcolor` sketch blinks its built-in LED.
 - **Black** requires two consecutive detections. The robot reverses for 0.5–1.2 seconds, checking for five consecutive white readings, then attempts two right turns. After a successful U-turn, black detection rearms once forward driving has begun and five consecutive white readings are counted after the 500 ms rearm delay.
 
 ## Tuning and troubleshooting

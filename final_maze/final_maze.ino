@@ -7,12 +7,19 @@
 
 #include <Seeed_Arduino_SSCMA.h>
 #include <Servo.h>
+#include <Adafruit_NeoPixel.h>
 
 // Enable only after deploying and verifying the class mapping in docs/victim-vision.md.
 constexpr bool VICTIM_VISION_ENABLED = false;
 constexpr int VISION_SDA = 6;
 constexpr int VISION_SCL = 7;
-constexpr int VICTIM_LED = 15;
+// Pixel 0 is dedicated to victim identification. Pixels 1 onward show status.
+constexpr int STRIP_DATA_PIN = 15;
+constexpr int STRIP_PIXEL_COUNT = 8;
+constexpr uint8_t STRIP_BRIGHTNESS = 48;
+static_assert(STRIP_PIXEL_COUNT >= 2, "Use at least two pixels for separate indicators");
+
+Adafruit_NeoPixel statusStrip(STRIP_PIXEL_COUNT, STRIP_DATA_PIN, NEO_GRB + NEO_KHZ800);
 constexpr int VICTIM_MIN_SCORE = 80;
 constexpr float VICTIM_MAX_WALL_CM = 12.5f;
 constexpr unsigned long VISION_POLL_MS = 500;
@@ -101,10 +108,6 @@ void captureColorProfile(const char *name, ColorProfile &profile);
 
 #define LEFT_TRIG 20
 #define LEFT_ECHO 21
-
-#ifndef LED_BUILTIN
-#define LED_BUILTIN 25
-#endif
 
 // ==========================================
 // SENSOR OBJECTS
@@ -444,10 +447,18 @@ void startStraightHeading() {
 // ==========================================
 
 
-void beginVictimVision() {
-  pinMode(VICTIM_LED, OUTPUT);
-  digitalWrite(VICTIM_LED, LOW);
+void setStatusColor(uint8_t red, uint8_t green, uint8_t blue) {
+  statusStrip.clear();
+  statusStrip.fill(statusStrip.Color(red, green, blue), 1);
+  statusStrip.show();
+}
 
+void setVictimPixel(bool lit) {
+  statusStrip.setPixelColor(0, lit ? statusStrip.Color(255, 0, 0) : 0);
+  statusStrip.show();
+}
+
+void beginVictimVision() {
   if (!VICTIM_VISION_ENABLED) {
     return;
   }
@@ -509,15 +520,21 @@ void signalVictim(int victimClass) {
   Serial.print("VICTIM IDENTIFIED: ");
   Serial.println(labels[victimClass]);
 
+  setStatusColor(0, 0, 0);
   for (int i = 0; i < VICTIM_BLINK_COUNT; i++) {
-    digitalWrite(VICTIM_LED, HIGH);
+    setVictimPixel(true);
     delay(VICTIM_HALF_BLINK_MS);
-    digitalWrite(VICTIM_LED, LOW);
-    delay(VICTIM_HALF_BLINK_MS);
+    setVictimPixel(false);
+    unsigned long offStarted = millis();
     updateMPU();
+    unsigned long elapsed = millis() - offStarted;
+    if (elapsed < VICTIM_HALF_BLINK_MS) {
+      delay(VICTIM_HALF_BLINK_MS - elapsed);
+    }
   }
   dispenseVictimKits(victimClass);
   startStraightHeading();
+  setStatusColor(0, 255, 0);
 }
 
 bool checkVictim(float leftDistance) {
@@ -710,7 +727,7 @@ TileType readTile() {
 
 // ==========================================
 // BLUE TILE ACTION
-// STOP 5 SEC + BLINK LED
+// STOP 5 SEC WITH SOLID BLUE STATUS PIXELS
 // FORWARD 1.5 SEC
 // ==========================================
 
@@ -720,19 +737,15 @@ void handleBlueTile() {
   Serial.println("BLUE TILE DETECTED");
   Serial.println("WAITING 5 SECONDS");
 
+  setStatusColor(0, 0, 255);
   unsigned long startTime = millis();
 
-  while (millis() - startTime < 5000) {
-    digitalWrite(LED_BUILTIN, HIGH);
-    delay(250);
-
-    digitalWrite(LED_BUILTIN, LOW);
-    delay(250);
-
+  while (millis() - startTime < 5000UL) {
     updateMPU();
+    delay(5);
   }
 
-  digitalWrite(LED_BUILTIN, LOW);
+  setStatusColor(0, 255, 0);
 
   startStraightHeading();
 
@@ -1249,6 +1262,7 @@ void printColorThresholds(
 
 void runColorCalibration() {
   stopMotors();
+  setStatusColor(160, 0, 255);
 
   whiteProfile = {};
   blueProfile = {};
@@ -1431,6 +1445,7 @@ void runColorCalibration() {
   startStraightHeading();
   stopMotors();
 
+  setStatusColor(0, 255, 0);
   Serial.println(
     "CALIBRATION COMPLETE - STARTING MAZE NAVIGATION"
   );
@@ -1448,6 +1463,10 @@ void setup() {
   pinMode(R2, OUTPUT);
 
   stopMotors();
+
+  statusStrip.begin();
+  statusStrip.setBrightness(STRIP_BRIGHTNESS);
+  setStatusColor(0, 255, 0);
 
   // USB SERIAL
   Serial.begin(115200);
@@ -1470,10 +1489,6 @@ void setup() {
   // EEPROM
   EEPROM.begin(EEPROM_BYTES);
   loadColorCalibration();
-
-  // LED
-  pinMode(LED_BUILTIN, OUTPUT);
-  digitalWrite(LED_BUILTIN, LOW);
 
   // ULTRASONIC
   pinMode(FRONT_TRIG, OUTPUT);
