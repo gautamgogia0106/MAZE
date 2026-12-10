@@ -5,6 +5,42 @@
 #include <EEPROM.h>
 #include <math.h>
 
+#include <Seeed_Arduino_SSCMA.h>
+#include <Servo.h>
+
+// Enable only after deploying and verifying the class mapping in docs/victim-vision.md.
+constexpr bool VICTIM_VISION_ENABLED = false;
+constexpr int VISION_SDA = 6;
+constexpr int VISION_SCL = 7;
+constexpr int VICTIM_LED = 15;
+constexpr int VICTIM_MIN_SCORE = 80;
+constexpr float VICTIM_MAX_WALL_CM = 12.5f;
+constexpr unsigned long VISION_POLL_MS = 500;
+constexpr unsigned long CHASSIS_SETTLE_MS = 120;
+constexpr unsigned long VICTIM_HALF_BLINK_MS = 500;
+constexpr int VICTIM_BLINK_COUNT = 5;
+constexpr int VICTIM_CLEAR_FRAMES = 3;
+constexpr int VICTIM_CLASS_COUNT = 6;
+
+// Keep disabled until one calibrated sweep releases exactly one kit.
+constexpr bool KIT_DISPENSER_ENABLED = false;
+constexpr int KIT_SERVO_PIN = 14;
+constexpr int KIT_CLOSED_ANGLE = 20;
+constexpr int KIT_RELEASE_ANGLE = 70;
+constexpr unsigned long KIT_SERVO_SETTLE_MS = 400;
+constexpr int KITS_LOADED_AT_START = 8;
+static_assert(KITS_LOADED_AT_START >= 0 && KITS_LOADED_AT_START <= 8,
+              "The 2026 rules permit at most eight kits");
+
+Servo kitGate;
+int kitsRemaining = KITS_LOADED_AT_START;
+SSCMA victimVision;
+bool victimVisionReady = false;
+bool victimSignalLatched = false;
+int clearVictimFrames = 0;
+unsigned long lastVisionPoll = 0;
+
+
 // ==========================================
 // GAUTAM - ROBOCUP RESCUE MAZE
 // RASPBERRY PI PICO
@@ -406,6 +442,121 @@ void startStraightHeading() {
 // ==========================================
 // MPU CONTROLLED FORWARD MOVEMENT
 // ==========================================
+
+
+void beginVictimVision() {
+  pinMode(VICTIM_LED, OUTPUT);
+  digitalWrite(VICTIM_LED, LOW);
+
+  if (!VICTIM_VISION_ENABLED) {
+    return;
+  }
+
+  Wire1.setSDA(VISION_SDA);
+  Wire1.setSCL(VISION_SCL);
+  victimVisionReady = victimVision.begin(&Wire1, -1, 0x62, 2, 100000);
+  Serial.println(victimVisionReady ? "VICTIM CAMERA READY" : "VICTIM CAMERA UNAVAILABLE");
+  if (victimVisionReady && KIT_DISPENSER_ENABLED) {
+    kitGate.write(KIT_CLOSED_ANGLE);
+    kitGate.attach(KIT_SERVO_PIN);
+    delay(KIT_SERVO_SETTLE_MS);
+  }
+}
+
+// -3 means boxes were present but none met the victim threshold.
+// -2 means inference failed; -1 means a successful frame contained no boxes.
+int readVictimClass() {
+  int status = victimVision.invoke(1, false, false);
+  updateMPU();
+  if (status != 0) {
+    Serial.println("VICTIM CAMERA INFERENCE FAILED");
+    return -2;
+  }
+
+  int target = -1;
+  int bestScore = VICTIM_MIN_SCORE - 1;
+  for (const auto &box : victimVision.boxes()) {
+    if (box.target < VICTIM_CLASS_COUNT && box.score > bestScore) {
+      bestScore = box.score;
+      target = box.target;
+    }
+  }
+  return target == -1 && !victimVision.boxes().empty() ? -3 : target;
+}
+
+void dispenseVictimKits(int victimClass) {
+  if (!KIT_DISPENSER_ENABLED || !kitGate.attached()) {
+    return;
+  }
+
+  const int kitsByClass[] = {2, 1, 0, 2, 1, 0};
+  int count = min(kitsByClass[victimClass], kitsRemaining);
+  for (int i = 0; i < count; i++) {
+    kitGate.write(KIT_RELEASE_ANGLE);
+    delay(KIT_SERVO_SETTLE_MS);
+    updateMPU();
+    kitGate.write(KIT_CLOSED_ANGLE);
+    delay(KIT_SERVO_SETTLE_MS);
+    updateMPU();
+    kitsRemaining--;
+  }
+}
+
+void signalVictim(int victimClass) {
+  const char *labels[] = {
+    "PHI", "PSI", "OMEGA", "RING SUM 2", "RING SUM 1", "RING SUM 0"
+  };
+  Serial.print("VICTIM IDENTIFIED: ");
+  Serial.println(labels[victimClass]);
+
+  for (int i = 0; i < VICTIM_BLINK_COUNT; i++) {
+    digitalWrite(VICTIM_LED, HIGH);
+    delay(VICTIM_HALF_BLINK_MS);
+    digitalWrite(VICTIM_LED, LOW);
+    delay(VICTIM_HALF_BLINK_MS);
+    updateMPU();
+  }
+  dispenseVictimKits(victimClass);
+  startStraightHeading();
+}
+
+bool checkVictim(float leftDistance) {
+  if (!victimVisionReady || millis() - lastVisionPoll < VISION_POLL_MS) {
+    return false;
+  }
+
+  // While latched, keep polling even after leaving the wall so empty
+  // frames can clear the latch. A timeout alone never clears it.
+  if (!victimSignalLatched && leftDistance > VICTIM_MAX_WALL_CM) {
+    return false;
+  }
+
+  // The SSCMA call can block until its timeout. Leave PWM off while it runs.
+  stopMotors();
+  delay(CHASSIS_SETTLE_MS);
+  int victimClass = readVictimClass();
+  lastVisionPoll = millis();
+
+  if (victimSignalLatched) {
+    clearVictimFrames = victimClass == -1 ? clearVictimFrames + 1 : 0;
+    if (clearVictimFrames >= VICTIM_CLEAR_FRAMES) {
+      victimSignalLatched = false;
+      clearVictimFrames = 0;
+    }
+    return false;
+  }
+
+  if (victimClass < 0 || readVictimClass() != victimClass ||
+      readLeft() > VICTIM_MAX_WALL_CM) {
+    lastVisionPoll = millis();
+    return false;
+  }
+
+  victimSignalLatched = true;
+  signalVictim(victimClass);
+  lastVisionPoll = millis();
+  return true;
+}
 
 void forwardMPU() {
   updateMPU();
@@ -1381,6 +1532,7 @@ void setup() {
   }
 
   Serial.println("COLOR SENSOR READY");
+  beginVictimVision();
 
   // Wait for calibration before navigation.
   runColorCalibration();
@@ -1426,6 +1578,10 @@ void loop() {
 
   Serial.print(" | YAW: ");
   Serial.println(mpu.getAngleZ());
+
+  if (checkVictim(leftDist)) {
+    return;
+  }
 
   // FRONT BLOCKED
   if (front < frontStop) {

@@ -19,3 +19,7 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 6. Upload `tillcolor.ino`. Keep the robot still while the gyro measures offsets, then follow the [calibration and operation guide](docs/operation.md) before running it on the maze.
 
 Both sketches are stored in directories matching their filenames so Arduino IDE can open them independently.
+
+## Victim detection and kit dispenser
+
+See the [victim vision guide](docs/victim-vision.md) for the 2026 target classes, Grove Vision AI V2 and OV5647 setup, dedicated LED, and optional MG90 dispenser.
