@@ -1,0 +1,62 @@
+# Step-by-step robot testing
+
+Test one sketch at a time on the Raspberry Pi Pico. Complete each stage before uploading the next sketch.
+
+1. [Movement test](#1-movement-test)
+2. [Maze navigation only](#2-maze-navigation-only)
+3. [Tile color and maze navigation](#3-tile-color-and-maze-navigation)
+4. [Final maze integration](#4-final-maze-integration)
+
+## Before you start
+
+- Use the [wiring diagram](wiring.md) and the [Arduino setup instructions](../README.md#build-and-upload). Select **Raspberry Pi Pico** in Arduino IDE, open the sketch from its matching folder, run **Verify**, then **Upload**. Each upload replaces the previous sketch on the Pico.
+- Start with the drive wheels lifted, the dispenser empty, and the motor power switch within reach. Switch off power before changing wiring. Use a flat, enclosed test course. Use a black sample on a flat floor for the black-tile test.
+- Open Serial Monitor at **115200 baud** for all four stages. Select the Pico's COM port after each upload if it changes. Keep the robot stationary whenever the MPU6050 is calibrating.
+
+## 1. Movement test
+
+**Sketch** [movment.ino](../movment/movment.ino)  
+**Hardware** Pico, motor driver, and both motors. **Library** Arduino-Pico board core only.
+
+1. Upload with the wheels raised. The sketch waits about two seconds, then cycles through forward, reverse, left, and right. Each command runs for two seconds with a one-second stop between commands.
+2. Compare each Serial Monitor message to the wheel motion. Both wheels should drive the robot forward during `FORWARD` and backward during `BACKWARD`. During `LEFT` and `RIGHT`, the wheels should drive in opposite directions and produce the named turn.
+3. If a direction is wrong, turn off power and check the affected motor polarity and the driver input mapping. Repeat all four directions after any wiring change. Turn off motor power when finished because this sketch repeats continuously.
+
+**Pass when** all four directions match and both motors stop between commands.
+
+## 2. Maze navigation only
+
+**Sketch** [maze_navigation.ino](../maze_navigation/maze_navigation.ino)  
+**Hardware** Add the MPU6050, front ultrasonic sensor, and left ultrasonic sensor. **Library** `MPU6050_light`.
+
+1. Upload with the wheels raised. Keep the chassis still through gyro startup. Navigation starts after the three-second countdown without a serial command.
+2. Place a flat target in front of each ultrasonic sensor in turn. Check that the corresponding `FRONT` or `LEFT` distance changes in Serial Monitor. Turn the chassis gently by hand and check that `YAW` responds. If the physical left turn decreases MPU Z, set `LEFT_GYRO_SIGN` to `-1` and re-upload.
+3. On the floor, test a straight left wall first. The default wall distance is about 12 cm. Then test a confirmed left opening, a blocked front, and a dead end. Check that stops and turns match the course and that the robot finds the next left wall.
+4. With the wheels raised, try a front-sonar miss by pointing the sensor into an area without an echo. Look for `FRONT SONAR UNKNOWN`. Restore a clear, measurable front target beyond the stopping threshold and check for automatic recovery. During this isolated check, keep the left side closed so the robot does not select an alternative turn. Verify an unknown left reading by itself does not trigger a left turn.
+
+**Pass when** the robot follows the left wall, handles the course turns, and can recover from a temporary missed front reading without a reset.
+
+## 3. Tile color and maze navigation
+
+**Sketch** [tillcolor.ino](../tillcolor/tillcolor.ino)  
+**Hardware** Add the downward-facing TCS34725 to the MPU6050 I²C bus. **Libraries** Install `MPU6050_light`, `Adafruit TCS34725`, and `Seeed Arduino SSCMA` as required by this sketch. Leave the vision and dispenser flags off for this stage.
+
+1. Upload and wait for the color calibration prompt. At the sensor's mounted height, use `w` on white, `b` on blue, and `k` on black. Use `p` to preview the thresholds. If the sketch rejects them, check lighting and sensor height, then recapture.
+2. Put the robot on white and send `s` to save calibration and start the three-second countdown. Do the first run with the wheels raised.
+3. On a white-only test section, confirm navigation still works. Then place a blue tile in the path. The robot should stop for about five seconds, blink its built-in LED, and then attempt to drive off the tile if the front is clear.
+4. On a flat course with room behind the robot, test a black sample. Confirm that it reverses and gets five consecutive white readings before attempting two right turns. If white clearance cannot be confirmed, it waits and keeps checking. See [recovery behavior](operation.md#navigation-faults) for an incomplete turn.
+
+**Pass when** white supports normal navigation, blue produces the five-second stop, and the robot backs off black before turning.
+
+## 4. Final maze integration
+
+**Sketch** [final_maze.ino](../final_maze/final_maze.ino)  
+**Hardware** Add the WS2812B strip, Grove Vision AI V2 with OV5647, and the MG90 dispenser. **Libraries** Use the Stage 3 libraries plus `Adafruit NeoPixel`. Set `STRIP_PIXEL_COUNT` to your installed count. See the [vision and dispenser guide](victim-vision.md).
+
+1. **Test the strip first.** Leave `VICTIM_VISION_ENABLED` and `KIT_DISPENSER_ENABLED` off and upload. Verify green on power-up, purple during color calibration, and green when navigation begins. Repeat the Stage 3 tile tests. This sketch shows solid blue on the status pixels during the five-second blue stop.
+2. **Test vision with no kits loaded.** Deploy your three-class Grove model and confirm the numeric IDs in SenseCraft AI. Set `VICTIM_VISION_ENABLED` to `true`, keep dispensing disabled, and re-upload. Recalibrate the floor colors. Present your Φ, Ψ, and Ω markers at the normal driving distance. Include a nearby wall within the configured left sonar range and test blank walls and unrelated shapes.
+3. **Check the victim signal.** Verify that the correct class is printed over Serial, the robot stops near the marker, and the first strip pixel flashes red for five seconds at 500 ms on and 500 ms off. The other pixels go dark during the signal. Measure the actual distance from the robot to the marker where it stops.
+4. **Test the MG90 last.** With the gate unloaded, calibrate the closed and release angles and check the mechanism for binding. Once each sweep reliably releases one kit, set the loaded count and enable `KIT_DISPENSER_ENABLED`. Check Φ requests two drops, Ψ one, and Ω zero. Verify the kits land near the marker and that the robot resumes navigation.
+5. Run a short integrated course with a straight wall, a corner, a blue tile, a flat black sample, and letter victims. Watch for sensor recovery messages, false victim signals, LED flicker, or resets under servo load. Fix any issue in the earliest stage that reproduces it, then repeat the integrated run.
+
+**Pass when** the robot completes the test course with the expected navigation, tile stops, strip indications, and kit counts.
