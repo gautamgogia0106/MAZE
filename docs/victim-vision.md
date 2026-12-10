@@ -11,7 +11,7 @@ See the [complete Pico wiring diagram](wiring.md) for power distribution and the
 | Grove SDA | GP6, physical pin 9 |
 | Grove SCL | GP7, physical pin 10 |
 | Grove GND | Common ground |
-| WS2812B data input | GP15, physical pin 20 → 5 V-powered 74AHCT125 → 330 Ω resistor → strip DIN |
+| WS2812B data input | GP15, physical pin 20, directly to strip DIN |
 | MG90 signal | GP14, physical pin 19 |
 | MG90 power | Regulated supply suitable for your servo, with the servo and Pico grounds connected |
 
@@ -19,9 +19,7 @@ Connect the OV5647 ribbon to the Grove module with power disconnected and check 
 
 ## WS2812B status and identification
 
-Connect the strip’s 5 V pad to a regulated 5 V supply sized for the number of pixels, and join strip ground, level shifter ground, and Pico ground. For the 74AHCT125 channel, connect its active-low enable to ground, its input to GP15, and its output to the 330 Ω resistor near the strip DIN. Add a 500–1000 µF capacitor rated for at least 6.3 V between strip 5 V and ground. Observe capacitor polarity and use the input end of the strip. The Pico GPIO drives data only. [WS2812B wiring reference](https://learn.adafruit.com/adafruit-neopixel-uberguide/basic-connections)
-
-For a strip revision that accepts 3.3 V data at 5 V, connect GP15 directly to DIN with a short data wire. The 330 Ω series resistor is optional for this connection. See the [direct data option](wiring.md#ws2812b-data).
+Connect the strip’s 5 V pad to the robot PCB’s regulated 5 V output. Connect strip GND to the PCB ground shared with the Pico. Connect GP15 directly to DIN with a short wire. See the [PCB-powered wiring diagram](wiring.md#ws2812b-wiring-from-the-robot-pcb).
 
 Install **Adafruit NeoPixel** in Arduino IDE. Set `STRIP_PIXEL_COUNT` to the number of pixels you are driving (default eight, minimum two). `STRIP_BRIGHTNESS` sets the brightness (default 48 of 255). Use a short strip segment if you only need a status indicator.
 
