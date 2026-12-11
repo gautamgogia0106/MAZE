@@ -30,7 +30,7 @@ Flash one UF2 at a time to the **Raspberry Pi Pico (RP2040)** and finish each st
 
 1. [01-movment.uf2](firmware/01-movment.uf2) — Verify motor directions and stops.
 2. [02-maze_navigation.uf2](firmware/02-maze_navigation.uf2) — Verify sonar, gyro, wall following, and turns.
-3. [03-tillcolor.uf2](firmware/03-tillcolor.uf2) — Verify calibration and blue/black tile behavior.
+3. [03-tillcolor.uf2](firmware/03-tillcolor.uf2) — Verify calibration, the GP15 status strip, and blue/black tile behavior.
 4. [04-final_maze.uf2](firmware/04-final_maze.uf2) — Verify the WS2812B strip and full navigation. Victim vision is enabled on shared GP8 SDA and GP9 SCL. The MG90 dispenser is disabled for camera testing.
 
 The stage 2–4 UF2 files use the tested 8 cm front-wall cutoff and 10 cm left-wall target. Measure from the face of the front ultrasonic sensor when checking the cutoff. The robot confirms the front reading after each gyro turn and briefly limits its drive speed on exit. During the corner test, check `SETTLED TURN DEGREES` in Serial Monitor at 115200 baud. The robot stops as soon as it reads a blocked front and requires two valid left echoes above the opening threshold before turning into a gap. For a left turn into a gap, the alignment advance starts at 750 ms. The independent left and right gyro motor cutoffs start at 82° left and 84° right. See [Stage 2](docs/testing.md#2-maze-navigation-only) for how to measure and adjust them.
@@ -43,7 +43,7 @@ These builds use the corrected motor polarity and faster speed settings for the 
    
    `https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json`
 2. In Boards Manager, install **Raspberry Pi Pico/RP2040/RP2350** by Earle F. Philhower, III. Select **Raspberry Pi Pico** under Tools > Board.
-3. In Library Manager, install **MPU6050_light** and **Adafruit TCS34725**. Accept any requested dependencies. The Arduino-Pico core supplies Wire and EEPROM. Install **Adafruit NeoPixel** and **Seeed Arduino SSCMA** for the final maze sketch. The motor test only needs the board core.
+3. In Library Manager, install **MPU6050_light** and **Adafruit TCS34725**. Accept any requested dependencies. The Arduino-Pico core supplies Wire and EEPROM. Install **Adafruit NeoPixel** for the tile-color and final maze sketches. Install **Seeed Arduino SSCMA** for the final maze sketch. The motor test only needs the board core.
 4. Connect the hardware using the [complete wiring diagram](docs/wiring.md). Open one sketch at a time and select the Pico's port. For the initial upload, hold **BOOTSEL** while plugging in the Pico by USB and use the UF2 upload option if the serial port is unavailable.
 5. Upload `movment.ino` first with the wheels raised. After about two seconds it starts cycling through four directions at two seconds each, with a one-second stop between them. Verify each direction against the Serial Monitor at **115200 baud**.
 6. Upload `final_maze/final_maze.ino`. Keep the robot still while the gyro measures offsets, then follow the [calibration and operation guide](docs/operation.md) before running it on the maze.

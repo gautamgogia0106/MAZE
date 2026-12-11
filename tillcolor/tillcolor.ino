@@ -3,6 +3,7 @@
 #include <MPU6050_light.h>
 #include <Adafruit_TCS34725.h>
 #include <EEPROM.h>
+#include <Adafruit_NeoPixel.h>
 #include <math.h>
 
 // ==========================================
@@ -364,12 +365,27 @@ constexpr float NO_ECHO = -1.0f;
 constexpr unsigned long SONAR_RETRY_DELAY_MS = 35;
 bool frontSonarWaiting = false;
 
+constexpr int STRIP_DATA_PIN = 15;
+constexpr int STRIP_PIXEL_COUNT = 8;
+constexpr uint8_t STRIP_BRIGHTNESS = 48;
+static_assert(STRIP_PIXEL_COUNT >= 2, "Use at least two pixels for separate indicators");
+Adafruit_NeoPixel statusStrip(STRIP_PIXEL_COUNT, STRIP_DATA_PIN, NEO_GRB + NEO_KHZ800);
+
+void setStatusColor(uint8_t red, uint8_t green, uint8_t blue) {
+  // Keep pixel 0 reserved so the strip matches final_maze.
+  statusStrip.clear();
+  statusStrip.fill(statusStrip.Color(red, green, blue), 1);
+  statusStrip.show();
+}
+
 void showNavigationRecovery() {
+  setStatusColor(255, 96, 0);
   pinMode(LED_BUILTIN, OUTPUT);
   digitalWrite(LED_BUILTIN, HIGH);
 }
 
 void clearNavigationRecovery() {
+  setStatusColor(0, 255, 0);
   digitalWrite(LED_BUILTIN, LOW);
 }
 
@@ -630,6 +646,7 @@ void handleBlueTile() {
 
   Serial.println("BLUE TILE DETECTED");
   Serial.println("WAITING 5 SECONDS");
+  setStatusColor(0, 0, 255);
 
   unsigned long startTime = millis();
 
@@ -644,6 +661,7 @@ void handleBlueTile() {
   }
 
   digitalWrite(LED_BUILTIN, LOW);
+  setStatusColor(0, 255, 0);
 
   startStraightHeading();
 
@@ -1216,6 +1234,7 @@ void printColorThresholds(
 
 void runColorCalibration() {
   stopMotors();
+  setStatusColor(160, 0, 255);
 
   whiteProfile = {};
   blueProfile = {};
@@ -1398,6 +1417,7 @@ void runColorCalibration() {
   startStraightHeading();
   stopMotors();
 
+  setStatusColor(0, 255, 0);
   Serial.println(
     "CALIBRATION COMPLETE - STARTING MAZE NAVIGATION"
   );
@@ -1415,6 +1435,10 @@ void setup() {
   pinMode(R2, OUTPUT);
 
   stopMotors();
+
+  statusStrip.begin();
+  statusStrip.setBrightness(STRIP_BRIGHTNESS);
+  setStatusColor(0, 255, 0);
 
   // USB SERIAL
   Serial.begin(115200);
@@ -1478,11 +1502,13 @@ void setup() {
     }
   }
 
+  setStatusColor(160, 0, 255);
   Serial.println("KEEP ROBOT STILL");
 
   delay(1000);
 
   mpu.calcOffsets();
+  setStatusColor(0, 255, 0);
 
   Serial.println("MPU READY");
 

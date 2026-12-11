@@ -25,14 +25,14 @@ The five thresholds are stored in Pico flash and reused after power cycles. Reca
 
 - **Normal driving** follows the left wall at a nominal 10 cm using proportional and derivative wall correction with gyro heading correction. Two valid left readings above 30 cm confirm an opening. With a clear front, the robot advances for up to `LEFT_OPENING_ALIGN_MS` (750 ms by default) to line up the chassis before pivoting. The advance stops if the front becomes blocked or unknown.
 - **Blocked front** stops the motors as soon as the front reads below 8 cm, before checking the left side. A confirmed left opening allows a left turn. A valid left wall reading allows a right turn. If the front remains blocked after the right turn, the robot attempts a second right turn.
-- **Blue** requires two consecutive detections. The robot stops for five seconds, then drives forward for up to 1.5 seconds while checking front clearance. The final maze sketch shows solid blue on its status pixels during the stop. The original `tillcolor` sketch blinks its built-in LED.
+- **Blue** requires two consecutive detections. The robot stops for five seconds, then drives forward for up to 1.5 seconds while checking front clearance. Both `tillcolor` and `final_maze` show solid blue on the status pixels during the stop. `tillcolor` also blinks the built-in LED.
 - **Black** requires two consecutive detections. The robot backs up and confirms five consecutive white readings before turning. If necessary, it can reverse for up to 1.8 seconds total, then waits and keeps checking the floor. An incomplete right turn gets one retry for the remaining angle. If that fails, the robot waits for a safe heading and continues once the gyro confirms it.
 
 ## Navigation faults
 
 A missed front echo pauses forward motion and triggers a retry after 35 ms. The robot keeps checking automatically and resumes when the front sensor reports a valid echo. Outside the post-turn check and turn cooldown, the robot can turn in place toward a confirmed left opening if the front echo is still missing. After a gyro turn, it waits for two valid front readings that agree on whether the path is blocked. A missing left echo cannot establish an opening. With a valid clear front reading and an unknown left reading, the robot holds its heading. With a blocked front and an unknown left reading, it waits and checks again.
 
-During recovery, `final_maze` shows amber on the status pixels. `tillcolor` and `maze_navigation` light the built-in LED. The Serial Monitor logs recovery progress. A persistent sensor failure, unconfirmed black-tile clearance, or unresolved turn can keep the robot stationary. A reset is unnecessary when valid measurements return.
+During recovery, `tillcolor` and `final_maze` show amber on the status pixels. `tillcolor` and `maze_navigation` light the built-in LED. The Serial Monitor logs recovery progress. A persistent sensor failure, unconfirmed black-tile clearance, or unresolved turn can keep the robot stationary. A reset is unnecessary when valid measurements return.
 
 ## Speed settings
 
