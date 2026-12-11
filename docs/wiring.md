@@ -113,7 +113,7 @@ Use a short wire to the input end marked DIN. This build uses a direct data conn
 
 ## First power-up
 
-Aim the front ultrasonic sensor straight ahead and the left sensor square to the wall. Keep both sensor faces clear of the chassis and wiring. Measure the 9 cm front cutoff from the face of the front sensor during the [navigation test](testing.md#2-maze-navigation-only).
+Aim the front ultrasonic sensor straight ahead and the left sensor square to the wall. Keep both sensor faces clear of the chassis and wiring. Measure the 8 cm front cutoff from the face of the front sensor during the [navigation test](testing.md#2-maze-navigation-only).
 
 1. With power off, check polarity and continuity from each module ground back to the common ground. Check that each load is connected to its intended PCB power branch.
 2. Test the power rails before attaching the Pico signal leads. Verify the ultrasonic ECHO and I²C interface voltages at the Pico side. Confirm 5 V at the WS2812B strip from the PCB.

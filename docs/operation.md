@@ -23,8 +23,8 @@ The five thresholds are stored in Pico flash and reused after power cycles. Reca
 
 ## Navigation and tile behavior
 
-- **Normal driving** follows the left wall at a nominal 12 cm using proportional and derivative wall correction with gyro heading correction. Two valid left readings above 30 cm confirm an opening. With a clear front, the robot advances for up to `LEFT_OPENING_ALIGN_MS` (750 ms by default) to line up the chassis before pivoting. The advance stops if the front becomes blocked or unknown.
-- **Blocked front** stops the motors as soon as the front reads below 9 cm, before checking the left side. A confirmed left opening allows a left turn. A valid left wall reading allows a right turn. If the front remains blocked after the right turn, the robot attempts a second right turn.
+- **Normal driving** follows the left wall at a nominal 10 cm using proportional and derivative wall correction with gyro heading correction. Two valid left readings above 30 cm confirm an opening. With a clear front, the robot advances for up to `LEFT_OPENING_ALIGN_MS` (750 ms by default) to line up the chassis before pivoting. The advance stops if the front becomes blocked or unknown.
+- **Blocked front** stops the motors as soon as the front reads below 8 cm, before checking the left side. A confirmed left opening allows a left turn. A valid left wall reading allows a right turn. If the front remains blocked after the right turn, the robot attempts a second right turn.
 - **Blue** requires two consecutive detections. The robot stops for five seconds, then drives forward for up to 1.5 seconds while checking front clearance. The final maze sketch shows solid blue on its status pixels during the stop. The original `tillcolor` sketch blinks its built-in LED.
 - **Black** requires two consecutive detections. The robot backs up and confirms five consecutive white readings before turning. If necessary, it can reverse for up to 1.8 seconds total, then waits and keeps checking the floor. An incomplete right turn gets one retry for the remaining angle. If that fails, the robot waits for a safe heading and continues once the gyro confirms it.
 
@@ -36,7 +36,7 @@ During recovery, `final_maze` shows amber on the status pixels. `tillcolor` and 
 
 ## Speed settings
 
-Normal navigation cruises at up to a nominal PWM of 125. With a valid front distance, it tapers toward PWM 100 in the last 20 cm before the 9 cm front stop threshold. Turns use PWM 120. Timed left-opening alignment, new-wall search, blue-tile exit and black-tile backing use a nominal PWM of 100. Retest stopping distance and turn overshoot on your own floor before running the course at full speed.
+Normal navigation cruises at up to a nominal PWM of 125. With a valid front distance, it tapers toward PWM 100 in the last 20 cm before the 8 cm front stop threshold. Turns use PWM 120. Timed left-opening alignment, new-wall search, blue-tile exit and black-tile backing use a nominal PWM of 100. Retest stopping distance and turn overshoot on your own floor before running the course at full speed.
 
 ## Tuning and troubleshooting
 
@@ -45,7 +45,7 @@ Normal navigation cruises at up to a nominal PWM of 125. With a valid front dist
 | MPU6050 or TCS34725 startup error | Check GP8/GP9, sensor power, shared ground, and I2C pull-ups. Reset after correcting the wiring. |
 | Wrong direction or turn timeout | Verify motor directions using the motor-only sketch. For a physical left turn, set LEFT_GYRO_SIGN to match the direction of change in MPU Z. Turns time out after four seconds. |
 | Pivot starts too early or too late | Adjust `LEFT_OPENING_ALIGN_MS` after observing the pivot position on white flooring. |
-| Turn overshoots or undershoots | Record `SETTLED TURN DEGREES` and adjust `LEFT_TURN_CUTOFF_DEG` or `RIGHT_TURN_CUTOFF_DEG` as needed. Both motor cutoffs start at 84°. See the [corner tuning test](testing.md#2-maze-navigation-only). |
+| Turn overshoots or undershoots | Record `SETTLED TURN DEGREES` and adjust `LEFT_TURN_CUTOFF_DEG` or `RIGHT_TURN_CUTOFF_DEG` as needed. The tested motor cutoffs are 82° left and 84° right. See the [corner tuning test](testing.md#2-maze-navigation-only). |
 | Robot oscillates along a wall | Use serial distance and yaw readings to tune wallKp, wallKd, wallHeadingKp, and baseSpeed one at a time. |
 | Front sonar stays unknown, or left reads −1 repeatedly | Check sensor power, trigger, echo and alignment. The front keeps retrying automatically. The left is treated as unknown until a usable echo returns. |
 | Blue or black is missed | Recalibrate on the actual tiles. Inspect the logged clear-channel and blue-percent values at driving height. If the robot is waiting for white floor or a safe heading, check the floor color, wheels and gyro before continuing. |

@@ -95,8 +95,8 @@ int turnSpeed = 120;
 // ULTRASONIC SETTINGS
 // ==========================================
 
-float targetWall = 12.0;
-const float frontStop = 9.0f;
+float targetWall = 10.0;
+const float frontStop = 8.0f;
 const float frontSlowZone = 20.0f;
 float leftOpening = 30.0;
 float wallFoundDistance = 25.0;
@@ -130,7 +130,7 @@ const int LEFT_GYRO_SIGN = 1;
 // ==========================================
 
 // Gyro angle at motor cutoff. Set each side using its settled angle on the course.
-const float LEFT_TURN_CUTOFF_DEG = 84.0f;
+const float LEFT_TURN_CUTOFF_DEG = 82.0f;
 const float RIGHT_TURN_CUTOFF_DEG = 84.0f;
 const float BLACK_TILE_TURN_ANGLE = 86.0f;
 
