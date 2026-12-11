@@ -96,7 +96,7 @@ int turnSpeed = 120;
 // ==========================================
 
 float targetWall = 12.0;
-float frontStop = 12.0;
+const float frontStop = 9.0f;
 const float frontSlowZone = 20.0f;
 float leftOpening = 30.0;
 float wallFoundDistance = 25.0;
