@@ -11,10 +11,10 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 
 ## Student handbook
 
-The eight-page A4 handbook includes the shared GP8/GP9 wiring diagram, current UF2 downloads in test order, tile calibration, corner tuning, and a Grove Vision AI V2 camera test.
+The eight-page A4 handbook includes the shared GP8/GP9 wiring diagram, current UF2 downloads in test order, tile calibration, the RGB strip colors and five-second blue stop for Stages 3 and 4, and a Grove Vision AI V2 camera test.
 
-- [Download the print-ready PDF](docs/MAZE-Student-Handbook-Grove.pdf?raw=true)
-- [Download the editable Word document](docs/MAZE-Student-Handbook-Grove.docx?raw=true)
+- [Download the print-ready PDF](docs/MAZE-Student-Handbook-RGB.pdf?raw=true)
+- [Download the editable Word document](docs/MAZE-Student-Handbook-RGB.docx?raw=true)
 
 ## Wiring diagram
 
