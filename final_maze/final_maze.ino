@@ -168,9 +168,13 @@ const int LEFT_GYRO_SIGN = 1;
 // TURN SETTINGS
 // ==========================================
 
-const float TURN_ANGLE = 86.0;
+// Gyro angle at motor cutoff. Set each side using its settled angle on the course.
+const float LEFT_TURN_CUTOFF_DEG = 84.0f;
+const float RIGHT_TURN_CUTOFF_DEG = 84.0f;
+const float BLACK_TILE_TURN_ANGLE = 86.0f;
 
-const unsigned long leftAlignTime = 750;
+// Travel time at maneuverSpeed from the confirmed opening to the pivot point.
+const unsigned long LEFT_OPENING_ALIGN_MS = 750UL;
 const unsigned long searchTimeout = 5000;
 const unsigned long turnCooldown = 500;
 
@@ -671,7 +675,7 @@ void forwardMPU(int driveSpeed) {
 // GYRO CONTROLLED TURNS
 // ==========================================
 
-bool gyroTurn(float degrees, bool leftTurn) {
+bool gyroTurn(float cutoffDegrees, bool leftTurn) {
   updateMPU();
 
   float startAngle = mpu.getAngleZ();
@@ -698,7 +702,7 @@ bool gyroTurn(float degrees, bool leftTurn) {
     float turned =
       direction * (mpu.getAngleZ() - startAngle);
 
-    if (turned >= degrees - 2.0) {
+    if (turned >= cutoffDegrees) {
       completed = true;
       break;
     }
@@ -727,11 +731,11 @@ bool gyroTurn(float degrees, bool leftTurn) {
 }
 
 bool turnLeft() {
-  return gyroTurn(TURN_ANGLE, true);
+  return gyroTurn(LEFT_TURN_CUTOFF_DEG, true);
 }
 
 bool turnRight() {
-  return gyroTurn(TURN_ANGLE, false);
+  return gyroTurn(RIGHT_TURN_CUTOFF_DEG, false);
 }
 
 // ==========================================
@@ -868,7 +872,7 @@ void finishBlackUTurn() {
   while (blackTurnsCompleted < 2) {
     delay(200);
     updateMPU();
-    blackTurnGoal = mpu.getAngleZ() - LEFT_GYRO_SIGN * TURN_ANGLE;
+    blackTurnGoal = mpu.getAngleZ() - LEFT_GYRO_SIGN * BLACK_TILE_TURN_ANGLE;
     if (!turnRight()) {
       float remaining = blackTurnRemaining();
       // Resume the uncompleted portion of this turn once, not a new full turn.
@@ -1190,10 +1194,21 @@ void findLeftWall() {
 // LEFT OPENING MANEUVER
 // ==========================================
 
+bool confirmLeftOpening(float firstReading) {
+  if (firstReading <= leftOpening) {
+    return false;
+  }
+
+  stopMotors();
+  delay(SONAR_RETRY_DELAY_MS);
+  // A missing or short second echo cancels this turn. The next loop retries.
+  return readDistance(LEFT_TRIG, LEFT_ECHO) > leftOpening;
+}
+
 void takeLeftOpening() {
   Serial.println("LEFT OPENING DETECTED");
 
-  if (!moveForward(leftAlignTime)) {
+  if (!moveForward(LEFT_OPENING_ALIGN_MS)) {
     return;
   }
 
@@ -1722,15 +1737,19 @@ void loop() {
     // Turn in place only when the left sensor independently sees an opening.
     delay(SONAR_RETRY_DELAY_MS);
     if (!postTurnFrontCheck && millis() - lastTurnTime > turnCooldown &&
-        readLeft() > leftOpening) {
+        confirmLeftOpening(readLeft())) {
       Serial.println("FRONT SONAR UNKNOWN; TURNING TOWARD MEASURED LEFT OPENING");
       turnLeft();
     }
     return;
   }
 
-  delay(35);
+  const bool frontBlocked = front < frontStop;
+  if (frontBlocked) {
+    stopMotors();
+  }
 
+  delay(frontBlocked ? 100 : SONAR_RETRY_DELAY_MS);
   float leftDist = readLeft();
 
   Serial.print("FRONT: ");
@@ -1747,18 +1766,16 @@ void loop() {
   }
 
   // FRONT BLOCKED
-  if (front < frontStop) {
-    stopMotors();
-
-    delay(100);
-
-    leftDist = readLeft();
+  if (frontBlocked) {
     if (leftDist == NO_ECHO) {
       Serial.println("LEFT SONAR UNKNOWN WITH FRONT BLOCKED; WAITING");
       return;
     }
 
     if (leftDist > leftOpening) {
+      if (!confirmLeftOpening(leftDist)) {
+        return;
+      }
       Serial.println("FRONT BLOCKED LEFT OPEN");
 
       if (turnLeft()) {
@@ -1792,7 +1809,9 @@ void loop() {
     millis() - lastTurnTime > turnCooldown &&
     (long)(millis() - ignoreLeftUntil) >= 0
   ) {
-    takeLeftOpening();
+    if (confirmLeftOpening(leftDist)) {
+      takeLeftOpening();
+    }
     return;
   }
 

@@ -34,6 +34,10 @@ Test one sketch at a time on the Raspberry Pi Pico. Complete each stage before u
 3. On the floor, test a straight left wall first. The default wall distance is about 12 cm. In a clear corridor the nominal cruising PWM reaches 125. It tapers toward PWM 100 within 20 cm of the front stop threshold. Verify that it still stops and turns cleanly before increasing either speed again. Then test a confirmed left opening, a blocked front, and a dead end. For the front-wall check, measure from the ultrasonic sensor face and confirm the turn routine engages when the front reading drops below 9 cm. Check that stops and turns match the course and that the robot finds the next left wall.
 4. With the wheels raised, try a front-sonar miss by pointing the sensor into an area without an echo. Look for `FRONT SONAR UNKNOWN`. Restore a clear, measurable front target beyond the stopping threshold and check for automatic recovery. During this isolated check, keep the left side closed so the robot does not select an alternative turn. Verify an unknown left reading by itself does not trigger a left turn.
 
+**Corner tuning.** Use white flooring. Mark the center of the robot's pivot and observe where it lines up after the left opening is confirmed. Start with `LEFT_OPENING_ALIGN_MS = 750`. Reduce it if the pivot goes too far past the center of the opening, or increase it if the pivot starts too early. Rerun the same corner after each adjustment.
+
+Run five left turns and five right turns and record `SETTLED TURN DEGREES` at 115200 baud. Both gyro motor cutoffs start at 84°. If one direction consistently settles short of 90°, increase that direction's cutoff slightly. If it overshoots, decrease the cutoff. Change only one setting per test.
+
 **Pass when** the robot follows the left wall, handles the course turns, and can recover from a temporary missed front reading without a reset.
 
 ## 3. Tile color and maze navigation
