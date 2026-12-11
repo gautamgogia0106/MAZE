@@ -24,7 +24,7 @@ The five thresholds are stored in Pico flash and reused after power cycles. Reca
 ## Navigation and tile behavior
 
 - **Normal driving** follows the left wall at a nominal 12 cm using proportional and derivative wall correction with gyro heading correction. A left reading above 30 cm is treated as an opening. The robot aligns forward for up to 750 ms before turning into an opening when the front is clear.
-- **Blocked front** stops forward travel below 12 cm. The robot turns left if open, otherwise right. If the front is still blocked after turning right, it attempts a second right turn.
+- **Blocked front** stops forward travel below 9 cm. The robot turns left if open, otherwise right. If the front is still blocked after turning right, it attempts a second right turn.
 - **Blue** requires two consecutive detections. The robot stops for five seconds, then drives forward for up to 1.5 seconds while checking front clearance. The final maze sketch shows solid blue on its status pixels during the stop. The original `tillcolor` sketch blinks its built-in LED.
 - **Black** requires two consecutive detections. The robot backs up and confirms five consecutive white readings before turning. If necessary, it can reverse for up to 1.8 seconds total, then waits and keeps checking the floor. An incomplete right turn gets one retry for the remaining angle. If that fails, the robot waits for a safe heading and continues once the gyro confirms it.
 
@@ -36,7 +36,7 @@ During recovery, `final_maze` shows amber on the status pixels. `tillcolor` and 
 
 ## Speed settings
 
-Normal navigation cruises at up to a nominal PWM of 125. With a valid front distance, it tapers toward PWM 100 in the last 20 cm before the 12 cm front stop threshold. Turns use PWM 120. Timed left-opening alignment, new-wall search, blue-tile exit and black-tile backing use a nominal PWM of 100. Retest stopping distance and turn overshoot on your own floor before running the course at full speed.
+Normal navigation cruises at up to a nominal PWM of 125. With a valid front distance, it tapers toward PWM 100 in the last 20 cm before the 9 cm front stop threshold. Turns use PWM 120. Timed left-opening alignment, new-wall search, blue-tile exit and black-tile backing use a nominal PWM of 100. Retest stopping distance and turn overshoot on your own floor before running the course at full speed.
 
 ## Tuning and troubleshooting
 
