@@ -9,6 +9,13 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 | [maze_navigation/maze_navigation.ino](maze_navigation/maze_navigation.ino) | Navigation only with MPU6050 and front/left ultrasonic sensors |
 | [movment/movment.ino](movment/movment.ino) | Repeating forward, reverse, left, and right motor test |
 
+## Student handbook
+
+The eight-page A4 handbook includes the wiring diagram, UF2 test sequence, tile calibration and the 9 cm front ultrasonic cutoff.
+
+- [Download the print-ready PDF](docs/MAZE-Student-Handbook-9cm.pdf?raw=true)
+- [Download the editable Word document](docs/MAZE-Student-Handbook-9cm.docx?raw=true)
+
 ## Wiring diagram
 
 ![Pico maze robot wiring diagram showing the shared PCB 5 V rail and direct GP15-to-WS2812B DIN connection](docs/pico-maze-wiring.png)
