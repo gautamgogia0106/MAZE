@@ -1651,11 +1651,13 @@ void setup() {
     }
   }
 
+  setStatusColor(160, 0, 255);
   Serial.println("KEEP ROBOT STILL");
 
   delay(1000);
 
   mpu.calcOffsets();
+  setStatusColor(0, 255, 0);
 
   Serial.println("MPU READY");
 
