@@ -226,16 +226,14 @@ bool validSavedCalibration(const SavedCalibration &data) {
 // LOAD COLOR CALIBRATION
 // ==========================================
 
-void loadColorCalibration() {
+bool loadColorCalibration() {
   SavedCalibration data = {};
 
   EEPROM.get(0, data);
 
   if (!validSavedCalibration(data)) {
-    Serial.println(
-      "No saved color calibration; using sketch defaults."
-    );
-    return;
+    Serial.println("No valid saved color calibration; calibration required.");
+    return false;
   }
 
   BLACK_CLEAR_MAX = data.blackClearMax;
@@ -244,9 +242,8 @@ void loadColorCalibration() {
   BLUE_PERCENT_MIN = data.bluePercentMin10 / 10.0f;
   BLUE_PERCENT_MAX = data.bluePercentMax10 / 10.0f;
 
-  Serial.println(
-    "Saved color calibration loaded from flash."
-  );
+  Serial.println("Saved color calibration loaded from flash.");
+  return true;
 }
 
 // ==========================================
@@ -1579,12 +1576,12 @@ void setup() {
   delay(200);
 
   Serial.println(
-    "PICO MAZE - STARTUP COLOR CALIBRATION"
+    "PICO MAZE - STARTUP"
   );
 
   // EEPROM
   EEPROM.begin(EEPROM_BYTES);
-  loadColorCalibration();
+  bool needsColorCalibration = !loadColorCalibration();
 
   // ULTRASONIC
   pinMode(FRONT_TRIG, OUTPUT);
@@ -1645,8 +1642,28 @@ void setup() {
   Serial.println("COLOR SENSOR READY");
   beginVictimVision();
 
-  // Wait for calibration before navigation.
-  runColorCalibration();
+  if (!needsColorCalibration) {
+    Serial.println("Using saved tile thresholds. Starting in 3 seconds; send c to recalibrate.");
+    unsigned long countdownStart = millis();
+    while (millis() - countdownStart < 3000UL) {
+      updateMPU();
+      if (Serial.available()) {
+        int command = Serial.read();
+        if (command == 'c' || command == 'C') {
+          needsColorCalibration = true;
+          break;
+        }
+      }
+      delay(5);
+    }
+  }
+
+  if (needsColorCalibration) {
+    runColorCalibration();
+  } else {
+    startStraightHeading();
+    Serial.println("STARTING MAZE NAVIGATION WITH SAVED TILE THRESHOLDS");
+  }
 
   Serial.println(
     "Send c while running to stop and recalibrate."

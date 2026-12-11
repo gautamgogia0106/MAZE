@@ -24,7 +24,7 @@ Flash one UF2 at a time to the **Raspberry Pi Pico (RP2040)** and finish each st
 3. [03-tillcolor.uf2](firmware/03-tillcolor.uf2) — Verify calibration and blue/black tile behavior.
 4. [04-final_maze.uf2](firmware/04-final_maze.uf2) — Verify the WS2812B strip and full navigation. This build uses the repository defaults with victim vision and the MG90 dispenser disabled.
 
-These builds use the corrected motor polarity and faster speed settings for the tested robot. Normal navigation cruises at up to PWM 125 and slows on approach. Turns use PWM 120. Stage 3 uses the camera-free tile-color sketch. To flash, hold **BOOTSEL** while connecting the Pico by USB and copy the selected file onto **RPI-RP2**. Use **115200 baud** in Serial Monitor.
+These builds use the corrected motor polarity and faster speed settings for the tested robot. Normal navigation cruises at up to PWM 125 and slows on approach. Turns use PWM 120. Stage 3 uses the camera-free tile-color sketch. Stages 3 and 4 reuse valid saved color thresholds at boot and start after a three-second countdown. Send `c` during the countdown to recalibrate. To flash, hold **BOOTSEL** while connecting the Pico by USB and copy the selected file onto **RPI-RP2**. Use **115200 baud** in Serial Monitor.
 
 ## Build and upload
 

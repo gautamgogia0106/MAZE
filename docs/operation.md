@@ -2,6 +2,8 @@
 
 ## Start the robot
 
+If valid tile thresholds are saved, the robot skips color calibration and starts three seconds after sensor initialization. Keep it still while the gyro calibrates on every boot. Send `c` during the countdown to calibrate before moving. If the saved record is missing or invalid, the robot stays stopped and prompts you to calibrate.
+
 1. Open the Serial Monitor at **115200 baud** and reset the Pico. Keep the chassis still while the MPU6050 measures its offsets.
 2. When the calibration prompt appears, place the sensor over the white, blue, and black samples in turn. Keep the sensor at its normal height and use the lighting expected in the maze. Send the matching command for each tile and wait for the reading before moving the robot.
 3. Send **p** to check the calculated thresholds. The clear channel must read black < blue < white, and blue must have the highest blue-to-clear ratio. If the values fail this check, adjust the setup and recapture.
@@ -17,7 +19,7 @@
 | s | Save thresholds and start moving |
 | c | Enter calibration again while navigating, when the main loop next processes serial input |
 
-The sketch loads stored values at boot and still requires a fresh calibration before driving. The serial recalibration command can be delayed during a maneuver.
+The five thresholds are stored in Pico flash and reused after power cycles. Recalibrate if the floor material, lighting, or sensor mounting changes. The serial `c` command can be delayed during a maneuver.
 
 ## Navigation and tile behavior
 
