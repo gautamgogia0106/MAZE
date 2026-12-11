@@ -11,10 +11,10 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 
 ## Student handbook
 
-The eight-page A4 handbook includes the wiring diagram, firmware downloads in test order, tile calibration, and step-by-step corner tuning. The handbook documents the earlier 9 cm build. Use the firmware links below for the tested 8 cm configuration.
+The eight-page A4 handbook includes the shared GP8/GP9 wiring diagram, current UF2 downloads in test order, tile calibration, corner tuning, and a Grove Vision AI V2 camera test.
 
-- [Download the print-ready PDF](docs/MAZE-Student-Handbook-Corner-Tuning.pdf?raw=true)
-- [Download the editable Word document](docs/MAZE-Student-Handbook-Corner-Tuning.docx?raw=true)
+- [Download the print-ready PDF](docs/MAZE-Student-Handbook-Grove.pdf?raw=true)
+- [Download the editable Word document](docs/MAZE-Student-Handbook-Grove.docx?raw=true)
 
 ## Wiring diagram
 
