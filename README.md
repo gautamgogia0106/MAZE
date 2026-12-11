@@ -11,10 +11,10 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 
 ## Student handbook
 
-The eight-page A4 handbook includes the wiring diagram, UF2 test sequence, tile calibration and the 9 cm front ultrasonic cutoff.
+The eight-page A4 handbook includes the wiring diagram, current UF2 downloads in test order, tile calibration, the 9 cm front ultrasonic cutoff, and the post-turn test.
 
-- [Download the print-ready PDF](docs/MAZE-Student-Handbook-9cm.pdf?raw=true)
-- [Download the editable Word document](docs/MAZE-Student-Handbook-9cm.docx?raw=true)
+- [Download the print-ready PDF](docs/MAZE-Student-Handbook-Turn-Fix.pdf?raw=true)
+- [Download the editable Word document](docs/MAZE-Student-Handbook-Turn-Fix.docx?raw=true)
 
 ## Wiring diagram
 
