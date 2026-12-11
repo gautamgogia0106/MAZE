@@ -39,6 +39,18 @@ These builds use the corrected motor polarity and faster speed settings for the 
 
 Each sketch is stored in a directory matching its filename so Arduino IDE can open it independently.
 
+## Tile color calibration
+
+Use this process with `tillcolor.ino` or `final_maze.ino`.
+
+1. Open Arduino IDE's **Serial Monitor at 115200 baud** and reset the Pico. Keep the robot still while the MPU6050 measures its offsets. The color prompt appears automatically if flash has no valid thresholds. If thresholds are already saved, send `c` during the three-second startup countdown to recalibrate before moving.
+2. Put the TCS34725 over the **white** sample and send `w`. Wait for the reading before moving the robot.
+3. Repeat over **blue** with `b`, then over **black** with `k`. Keep the sensor at its installed height and use the lighting you expect on the course.
+4. Send `p` to preview the thresholds. The clear-channel readings should increase from black to blue to white, and blue should have the highest blue-to-clear ratio. If the samples are rejected, check the lighting and mounting height, then send `r` to clear the samples and capture all three again.
+5. Put the robot on the **white starting tile** and send `s`. The Pico saves the thresholds to flash and **starts moving after three seconds**. Keep the wheels raised for the first test.
+
+On later boots, valid saved thresholds are reused automatically. Recalibrate if the tiles, lighting, or sensor height change. [Calibration and troubleshooting guide](docs/operation.md#start-the-robot)
+
 ## Navigation-only sketch
 
 Open [`maze_navigation.ino`](maze_navigation/maze_navigation.ino), select **Raspberry Pi Pico**, and install **MPU6050_light**. The sketch uses the same motor pins (GP0–GP3), MPU6050 I²C pins (GP8/GP9), front sonar (GP16/GP17), and left sonar (GP20/GP21). See the [wiring guide](docs/wiring.md) for power and echo voltage protection.
