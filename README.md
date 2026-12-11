@@ -11,10 +11,10 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 
 ## Student handbook
 
-The eight-page A4 handbook includes the wiring diagram, current UF2 downloads in test order, tile calibration, the 9 cm front ultrasonic cutoff, and the post-turn test.
+The eight-page A4 handbook includes the wiring diagram, current UF2 downloads in test order, tile calibration, the 9 cm front ultrasonic cutoff, and step-by-step corner tuning.
 
-- [Download the print-ready PDF](docs/MAZE-Student-Handbook-Turn-Fix.pdf?raw=true)
-- [Download the editable Word document](docs/MAZE-Student-Handbook-Turn-Fix.docx?raw=true)
+- [Download the print-ready PDF](docs/MAZE-Student-Handbook-Corner-Tuning.pdf?raw=true)
+- [Download the editable Word document](docs/MAZE-Student-Handbook-Corner-Tuning.docx?raw=true)
 
 ## Wiring diagram
 
@@ -31,7 +31,7 @@ Flash one UF2 at a time to the **Raspberry Pi Pico (RP2040)** and finish each st
 3. [03-tillcolor.uf2](firmware/03-tillcolor.uf2) — Verify calibration and blue/black tile behavior.
 4. [04-final_maze.uf2](firmware/04-final_maze.uf2) — Verify the WS2812B strip and full navigation. This build uses the repository defaults with victim vision and the MG90 dispenser disabled.
 
-The stage 2–4 UF2 files use a 9 cm front-wall cutoff. Measure from the face of the front ultrasonic sensor when checking the cutoff. The robot confirms the front reading after each gyro turn and briefly limits its drive speed on exit. During the corner test, check `SETTLED TURN DEGREES` in Serial Monitor at 115200 baud. The robot stops as soon as it reads a blocked front and requires two valid left echoes above the opening threshold before turning into a gap. See [Stage 2](docs/testing.md#2-maze-navigation-only) for corner tuning.
+The stage 2–4 UF2 files use a 9 cm front-wall cutoff. Measure from the face of the front ultrasonic sensor when checking the cutoff. The robot confirms the front reading after each gyro turn and briefly limits its drive speed on exit. During the corner test, check `SETTLED TURN DEGREES` in Serial Monitor at 115200 baud. The robot stops as soon as it reads a blocked front and requires two valid left echoes above the opening threshold before turning into a gap. For a left turn into a gap, the alignment advance starts at 750 ms. The independent left and right gyro motor cutoffs both start at 84°. See [Stage 2](docs/testing.md#2-maze-navigation-only) for how to measure and adjust them.
 
 These builds use the corrected motor polarity and faster speed settings for the tested robot. Normal navigation cruises at up to PWM 125 and slows on approach. Turns use PWM 120. Stage 3 uses the camera-free tile-color sketch. Stages 3 and 4 reuse valid saved color thresholds at boot and start after a three-second countdown. Send `c` during the countdown to recalibrate. To flash, hold **BOOTSEL** while connecting the Pico by USB and copy the selected file onto **RPI-RP2**. Use **115200 baud** in Serial Monitor.
 

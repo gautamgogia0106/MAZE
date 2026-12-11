@@ -49,6 +49,8 @@ This firmware identifies the three letter victims. Use a three-class model and v
 
 ## Verify the signal and dispenser
 
+Complete the [navigation and corner tests](testing.md#2-maze-navigation-only) with the default Stage 4 firmware before enabling victim vision or the dispenser.
+
 - Start with the wheels raised and the dispenser disabled. With a valid close left-wall reading, the robot stops for inference. Two consecutive results must agree at 80% confidence or higher, with a fresh close-range reading before signaling. The dedicated first pixel flashes red for five cycles while all status pixels are dark.
 - The default 12.5 cm limit is a side-wall range gate. Measure the actual distance to the target at the point the robot stops. A side-wall reading alone cannot prove the robot is within 15 cm of an off-axis target. Tune the mount and reduce the limit if needed. Check braking distance, rotating the actual 2026 markers and including cognitive rings and unrelated symbols. If the motor driver coasts when both inputs go low, confirm that the chassis is fully stationary before the first flash and increase the settling time if needed.
 - The current camera covers the left wall during the main navigation loop. Three successful frames with **no reported letter boxes** rearm the signal after a victim. The latch suppresses continuous sightings. It cannot recognize a previously seen victim after leaving and revisiting the wall.
