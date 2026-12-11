@@ -37,7 +37,7 @@ Label or physically separate the first pixel so the referee can identify it as t
 1. Mount the camera facing the left wall and frame markers at the rulebook height with the robot at its normal wall-following distance. Keep the camera's field of view below the wall top.
 2. Collect images with the installed OV5647. Train an SSCMA-compatible **object detection** model with the three letter classes below, in the exact numerical order. Include rotated letters and varied lighting. Use blank walls, unrelated symbols, and cognitive rings as negative examples with no victim boxes. Hold out images from different walls and lighting for validation.
 3. Deploy the model over USB using [Seeed's custom model guide](https://wiki.seeedstudio.com/grove_vision_ai_v2_sscma/). Verify the actual numerical class IDs, bounding boxes, and 0–100 confidence scores in the preview before enabling the firmware. A stock camera demo model uses a different class map.
-4. Install **Seeed Arduino SSCMA** in Arduino IDE and accept its dependencies, including ArduinoJson if prompted. Set `VICTIM_VISION_ENABLED` to `true` in [`final_maze.ino`](../final_maze/final_maze.ino), then verify and upload the sketch as usual. Inference runs onboard during navigation.
+4. Install **Seeed Arduino SSCMA** in Arduino IDE and accept its dependencies, including ArduinoJson if prompted. Flash the [camera-enabled Stage 4 UF2](../firmware/04-final_maze.uf2?raw=true), or compile and upload [`final_maze.ino`](../final_maze/final_maze.ino) for the Pico. Inference runs onboard during navigation.
 
 | Class ID | Label | Kits requested |
 | ---: | --- | ---: |
@@ -49,7 +49,7 @@ This firmware identifies the three letter victims. Use a three-class model and v
 
 ## Verify the signal and dispenser
 
-Complete the [navigation and corner tests](testing.md#2-maze-navigation-only) with the default Stage 4 firmware before enabling victim vision or the dispenser.
+Complete the [navigation and corner tests](testing.md#2-maze-navigation-only) with Stage 2 first. The Stage 4 download has victim vision enabled and leaves the dispenser disabled.
 
 - Start with the wheels raised and the dispenser disabled. With a valid close left-wall reading, the robot stops for inference. Two consecutive results must agree at 80% confidence or higher, with a fresh close-range reading before signaling. The dedicated first pixel flashes red for five cycles while all status pixels are dark.
 - The default 12.5 cm limit is a side-wall range gate. Measure the actual distance to the target at the point the robot stops. A side-wall reading alone cannot prove the robot is within 15 cm of an off-axis target. Tune the mount and reduce the limit if needed. Check braking distance, rotating the actual 2026 markers and including cognitive rings and unrelated symbols. If the motor driver coasts when both inputs go low, confirm that the chassis is fully stationary before the first flash and increase the settling time if needed.

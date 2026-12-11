@@ -10,7 +10,7 @@
 #include <Adafruit_NeoPixel.h>
 
 // Enable only after deploying and verifying the class mapping in docs/victim-vision.md.
-constexpr bool VICTIM_VISION_ENABLED = false;
+constexpr bool VICTIM_VISION_ENABLED = true;
 // Pixel 0 is dedicated to victim identification. Pixels 1 onward show status.
 constexpr int STRIP_DATA_PIN = 15;
 constexpr int STRIP_PIXEL_COUNT = 8;
