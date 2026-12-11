@@ -37,6 +37,7 @@ const unsigned long leftAlignTime = 750;
 const unsigned long searchTimeout = 5000;
 const unsigned long turnCooldown = 500;
 unsigned long lastTurnTime = 0;
+bool postTurnFrontCheck = false;
 unsigned long ignoreLeftUntil = 0;
 
 MPU6050 mpu(Wire);
@@ -134,6 +135,20 @@ float readFront() {
     stopMotors();
     delay(SONAR_RETRY_DELAY_MS);
     distance = readDistance(FRONT_TRIG, FRONT_ECHO);
+  }
+
+  // At a corner, confirm clearance before moving or choosing another turn.
+  if (postTurnFrontCheck && distance != NO_ECHO) {
+    stopMotors();
+    delay(SONAR_RETRY_DELAY_MS);
+    float confirmation = readDistance(FRONT_TRIG, FRONT_ECHO);
+    if (confirmation != NO_ECHO &&
+        (distance < frontStop) == (confirmation < frontStop)) {
+      postTurnFrontCheck = false;
+      distance = min(distance, confirmation);
+    } else {
+      distance = NO_ECHO;
+    }
   }
 
   if (distance == NO_ECHO && !frontSonarWaiting) {
@@ -241,11 +256,17 @@ bool gyroTurn(float degrees, bool leftTurn) {
   }
 
   stopMotors();
-  delay(150);
+  const unsigned long settleStart = millis();
+  while (millis() - settleStart < 150UL) {
+    updateMPU();
+    delay(5);
+  }
 
   lastTurnTime = millis();
-
+  postTurnFrontCheck = true;
   startStraightHeading();
+  Serial.print("SETTLED TURN DEGREES: ");
+  Serial.println(direction * (mpu.getAngleZ() - startAngle));
 
   if (!completed) {
     Serial.println("TURN TIMEOUT");
@@ -465,7 +486,8 @@ void loop() {
   if (front == NO_ECHO) {
     // Turn in place only when the left sensor independently sees an opening.
     delay(SONAR_RETRY_DELAY_MS);
-    if (millis() - lastTurnTime > turnCooldown && readLeft() > leftOpening) {
+    if (!postTurnFrontCheck && millis() - lastTurnTime > turnCooldown &&
+        readLeft() > leftOpening) {
       Serial.println("FRONT SONAR UNKNOWN; TURNING TOWARD MEASURED LEFT OPENING");
       turnLeft();
     }
@@ -535,7 +557,10 @@ void loop() {
     return;
   }
 
-  int driveSpeed = speedForFrontDistance(front);
+  // Move out of the corner at maneuver speed while the chassis realigns.
+  int driveSpeed = millis() - lastTurnTime <= turnCooldown
+    ? maneuverSpeed
+    : speedForFrontDistance(front);
 
   // LEFT WALL FOLLOWING
   if (leftDist != NO_ECHO && leftDist <= leftOpening) {
