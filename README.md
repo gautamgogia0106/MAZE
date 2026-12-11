@@ -26,6 +26,8 @@ The MPU6050, TCS34725 and Grove Vision AI V2 share **GP8 SDA (physical pin 11)**
 
 ## Robot test sequence
 
+Stages 2–4 use the GP15 RGB strip. The status pixels glow purple during gyro turns, their brief settling period, and the three-second startup countdown. The pixels turn green when the turn or countdown is complete.
+
 Flash one UF2 at a time to the **Raspberry Pi Pico (RP2040)** and finish each stage before moving on. See the [step-by-step test guide](docs/testing.md) for wiring, calibration, and pass checks.
 
 1. [01-movment.uf2](firmware/01-movment.uf2) — Verify motor directions and stops.
@@ -43,7 +45,7 @@ These builds use the corrected motor polarity and faster speed settings for the 
    
    `https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json`
 2. In Boards Manager, install **Raspberry Pi Pico/RP2040/RP2350** by Earle F. Philhower, III. Select **Raspberry Pi Pico** under Tools > Board.
-3. In Library Manager, install **MPU6050_light** and **Adafruit TCS34725**. Accept any requested dependencies. The Arduino-Pico core supplies Wire and EEPROM. Install **Adafruit NeoPixel** for the tile-color and final maze sketches. Install **Seeed Arduino SSCMA** for the final maze sketch. The motor test only needs the board core.
+3. In Library Manager, install **MPU6050_light** and **Adafruit TCS34725**. Accept any requested dependencies. The Arduino-Pico core supplies Wire and EEPROM. Install **Adafruit NeoPixel** for the maze navigation, tile-color, and final maze sketches. Install **Seeed Arduino SSCMA** for the final maze sketch. The motor test only needs the board core.
 4. Connect the hardware using the [complete wiring diagram](docs/wiring.md). Open one sketch at a time and select the Pico's port. For the initial upload, hold **BOOTSEL** while plugging in the Pico by USB and use the UF2 upload option if the serial port is unavailable.
 5. Upload `movment.ino` first with the wheels raised. After about two seconds it starts cycling through four directions at two seconds each, with a one-second stop between them. Verify each direction against the Serial Monitor at **115200 baud**.
 6. Upload `final_maze/final_maze.ino`. Keep the robot still while the gyro measures offsets, then follow the [calibration and operation guide](docs/operation.md) before running it on the maze.

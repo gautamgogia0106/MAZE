@@ -672,6 +672,7 @@ void forwardMPU(int driveSpeed) {
 // ==========================================
 
 bool gyroTurn(float cutoffDegrees, bool leftTurn) {
+  setStatusColor(160, 0, 255);
   updateMPU();
 
   float startAngle = mpu.getAngleZ();
@@ -718,6 +719,7 @@ bool gyroTurn(float cutoffDegrees, bool leftTurn) {
   startStraightHeading();
   Serial.print("SETTLED TURN DEGREES: ");
   Serial.println(direction * (mpu.getAngleZ() - startAngle));
+  setStatusColor(0, 255, 0);
 
   if (!completed) {
     Serial.println("TURN TIMEOUT");
@@ -1657,7 +1659,6 @@ void setup() {
   delay(1000);
 
   mpu.calcOffsets();
-  setStatusColor(0, 255, 0);
 
   Serial.println("MPU READY");
 
@@ -1677,6 +1678,7 @@ void setup() {
   beginVictimVision();
 
   if (!needsColorCalibration) {
+    setStatusColor(160, 0, 255);
     Serial.println("Using saved tile thresholds. Starting in 3 seconds; send c to recalibrate.");
     unsigned long countdownStart = millis();
     while (millis() - countdownStart < 3000UL) {
@@ -1696,6 +1698,7 @@ void setup() {
     runColorCalibration();
   } else {
     startStraightHeading();
+    setStatusColor(0, 255, 0);
     Serial.println("STARTING MAZE NAVIGATION WITH SAVED TILE THRESHOLDS");
   }
 

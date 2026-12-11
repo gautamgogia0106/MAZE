@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <MPU6050_light.h>
+#include <Adafruit_NeoPixel.h>
 
 // Left-wall navigation using front and left sonar and MPU6050 heading.
 // PWM polarity matches the motor leads on the tested robot.
@@ -104,12 +105,27 @@ constexpr float NO_ECHO = -1.0f;
 constexpr unsigned long SONAR_RETRY_DELAY_MS = 35;
 bool frontSonarWaiting = false;
 
+constexpr int STRIP_DATA_PIN = 15;
+constexpr int STRIP_PIXEL_COUNT = 8;
+constexpr uint8_t STRIP_BRIGHTNESS = 48;
+static_assert(STRIP_PIXEL_COUNT >= 2, "Use at least two pixels for separate indicators");
+Adafruit_NeoPixel statusStrip(STRIP_PIXEL_COUNT, STRIP_DATA_PIN, NEO_GRB + NEO_KHZ800);
+
+void setStatusColor(uint8_t red, uint8_t green, uint8_t blue) {
+  // Keep pixel 0 reserved so the strip matches final_maze.
+  statusStrip.clear();
+  statusStrip.fill(statusStrip.Color(red, green, blue), 1);
+  statusStrip.show();
+}
+
 void showNavigationRecovery() {
+  setStatusColor(255, 96, 0);
   pinMode(LED_BUILTIN, OUTPUT);
   digitalWrite(LED_BUILTIN, HIGH);
 }
 
 void clearNavigationRecovery() {
+  setStatusColor(0, 255, 0);
   digitalWrite(LED_BUILTIN, LOW);
 }
 
@@ -224,6 +240,7 @@ void forwardMPU(int driveSpeed) {
 }
 
 bool gyroTurn(float cutoffDegrees, bool leftTurn) {
+  setStatusColor(160, 0, 255);
   updateMPU();
 
   float startAngle = mpu.getAngleZ();
@@ -270,6 +287,7 @@ bool gyroTurn(float cutoffDegrees, bool leftTurn) {
   startStraightHeading();
   Serial.print("SETTLED TURN DEGREES: ");
   Serial.println(direction * (mpu.getAngleZ() - startAngle));
+  setStatusColor(0, 255, 0);
 
   if (!completed) {
     Serial.println("TURN TIMEOUT");
@@ -424,6 +442,10 @@ void setup() {
 
   stopMotors();
 
+  statusStrip.begin();
+  statusStrip.setBrightness(STRIP_BRIGHTNESS);
+  setStatusColor(0, 255, 0);
+
   // USB SERIAL
   Serial.begin(115200);
 
@@ -476,6 +498,7 @@ void setup() {
     }
   }
 
+  setStatusColor(160, 0, 255);
   Serial.println("KEEP ROBOT STILL");
 
   delay(1000);
@@ -491,6 +514,7 @@ void setup() {
     delay(5);
   }
   startStraightHeading();
+  setStatusColor(0, 255, 0);
 }
 
 void loop() {
