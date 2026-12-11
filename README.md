@@ -18,6 +18,8 @@ The eight-page A4 handbook includes the wiring diagram, firmware downloads in te
 
 ## Wiring diagram
 
+The MPU6050, TCS34725 and Grove Vision AI V2 share **GP8 SDA (physical pin 11)** and **GP9 SCL (physical pin 12)** on the Pico. The Pico-side I²C pull-ups go to 3.3 V. Use the wiring guide for the current pinout if you have an older printed handbook.
+
 ![Pico maze robot wiring diagram showing the shared PCB 5 V rail and direct GP15-to-WS2812B DIN connection](docs/pico-maze-wiring.png)
 
 [Open the full-resolution PNG](docs/pico-maze-wiring.png) · [Read the wiring guide](docs/wiring.md)

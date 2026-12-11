@@ -35,7 +35,7 @@ flowchart LR
     LEFT -->|"ECHO"| LSHIFT -->|"GP21 p27"| PICO
     PICO ---|"Wire: SDA GP8 p11, SCL GP9 p12"| IMU
     PICO ---|"Same Wire bus"| COLOR
-    PICO ---|"Wire1: SDA GP6 p9, SCL GP7 p10"| VISION
+    PICO ---|"Shared Wire: SDA GP8 p11, SCL GP9 p12"| VISION
     CAM ---|"CSI ribbon"| VISION
     PICO -->|"GP14 p19 → signal"| SERVO
     PICO -->|"GP15 p20 directly to DIN"| STRIP
@@ -47,8 +47,8 @@ flowchart LR
 | Motor driver | Left input 2 | GP1 | 2 |
 | Motor driver | Right input 1 | GP2 | 4 |
 | Motor driver | Right input 2 | GP3 | 5 |
-| Grove Vision AI V2 | SDA | GP6 | 9 |
-| Grove Vision AI V2 | SCL | GP7 | 10 |
+| Grove Vision AI V2 | SDA | GP8 | 11 |
+| Grove Vision AI V2 | SCL | GP9 | 12 |
 | MPU6050 and TCS34725 | SDA on both boards | GP8 | 11 |
 | MPU6050 and TCS34725 | SCL on both boards | GP9 | 12 |
 | MG90 | Signal | GP14 | 19 |
@@ -83,7 +83,7 @@ flowchart TD
 
 - **Pico and Grove.** The diagram shows PCB-sourced power through the USB inputs. If the board instead feeds Pico VSYS, follow the Pico datasheet's input and USB power isolation guidance. With the Grove powered by USB-C, connect SDA, SCL and GND on the Grove connector and leave its VCC wire open. Fit the OV5647 ribbon with power off. [Pico datasheet](https://pip-assets.raspberrypi.com/categories/610-raspberry-pi-pico/documents/RP-008307-DS-2-pico-datasheet.pdf) · [Grove setup](https://wiki.seeedstudio.com/grove_vision_ai_v2/) · [Camera and ribbon orientation](https://wiki.seeedstudio.com/Grove-vision-ai-v2-camera-supported/)
 - **Power distribution.** Size the PCB regulator for the combined loads, including motor and servo startup and stall current. Return motor and servo ground wires to the PCB power ground so their current does not flow through the Pico or sensor ground wiring.
-- **MPU6050 and TCS34725.** GP8 and GP9 are shared. Check the exact breakouts before choosing between PCB 5 V to a 5 V-rated VIN and a regulated 3.3 V branch to a 3.3 V-only input. Confirm the I²C pull-ups on the Pico side go to 3.3 V.
+- **Shared I²C bus.** Connect the MPU6050, TCS34725, and Grove Vision AI V2 in parallel on GP8 (SDA) and GP9 (SCL). Their default addresses are `0x68`, `0x29`, and `0x62`, respectively. Check the exact breakouts before choosing between PCB 5 V to a 5 V-rated VIN and a regulated 3.3 V branch to a 3.3 V-only input. Confirm the I²C pull-ups on the Pico side go to 3.3 V.
 - **MG90 servo.** Connect signal to GP14, ground to PCB ground, and power to PCB 5 V if that voltage is in your servo's operating range. Check the connector pinout and 3.3 V control-signal compatibility for your exact unit. [TowerPro MG90S reference](https://towerpro.com.tw/product/mg90s-3/)
 - **Motor driver.** Use the driver terminal labels to identify the two direction/PWM inputs for each channel and the two motor outputs per side. Set any enable or standby pins to their required run state according to the driver datasheet. The firmware expects two PWM-capable inputs per motor. A driver that instead requires separate PWM and direction inputs needs a different mapping and corresponding firmware. Confirm the four Pico control inputs accept 3.3 V logic.
 - **Ultrasonic supply and TRIG.** Follow the module rating. Standard 5 V HC-SR04-type sensors use a 5 V supply and may return 5 V on ECHO. Check that your module accepts 3.3 V TRIG, or add level shifting on TRIG as well. [Ultrasonic pinout reference](https://learn.adafruit.com/ultrasonic-sonar-distance-sensors/pinouts)

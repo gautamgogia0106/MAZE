@@ -11,8 +11,6 @@
 
 // Enable only after deploying and verifying the class mapping in docs/victim-vision.md.
 constexpr bool VICTIM_VISION_ENABLED = false;
-constexpr int VISION_SDA = 6;
-constexpr int VISION_SCL = 7;
 // Pixel 0 is dedicated to victim identification. Pixels 1 onward show status.
 constexpr int STRIP_DATA_PIN = 15;
 constexpr int STRIP_PIXEL_COUNT = 8;
@@ -512,9 +510,7 @@ void beginVictimVision() {
     return;
   }
 
-  Wire1.setSDA(VISION_SDA);
-  Wire1.setSCL(VISION_SCL);
-  victimVisionReady = victimVision.begin(&Wire1, -1, 0x62, 2, 100000);
+  victimVisionReady = victimVision.begin(&Wire, -1, 0x62, 2, 100000);
   Serial.println(victimVisionReady ? "VICTIM CAMERA READY" : "VICTIM CAMERA UNAVAILABLE");
   if (victimVisionReady && KIT_DISPENSER_ENABLED) {
     kitGate.write(KIT_CLOSED_ANGLE);

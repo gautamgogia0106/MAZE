@@ -8,14 +8,14 @@ See the [complete Pico wiring diagram](wiring.md) for power distribution and the
 
 | Device | Pico connection |
 | --- | --- |
-| Grove SDA | GP6, physical pin 9 |
-| Grove SCL | GP7, physical pin 10 |
+| Grove SDA | GP8, physical pin 11 |
+| Grove SCL | GP9, physical pin 12 |
 | Grove GND | Common ground |
 | WS2812B data input | GP15, physical pin 20, directly to strip DIN |
 | MG90 signal | GP14, physical pin 19 |
 | MG90 power | Robot PCB 5 V if within the servo's rated range, with shared Pico ground |
 
-Connect the OV5647 ribbon to the Grove module with power disconnected and check the ribbon orientation against [Seeed's camera guide](https://wiki.seeedstudio.com/Grove-vision-ai-v2-camera-supported/). For bring-up, power the Grove board through USB-C from the robot PCB’s 5 V rail and connect SDA, SCL and ground to the Pico. Verify that both I²C lines idle at 3.3 V before connecting them. Use an I²C level shifter if your adapter pulls them to 5 V. The Grove uses I²C1 on address 0x62. The MPU6050 and TCS34725 remain on I²C0. Power the servo from the PCB 5 V rail if rated for it, and check that the rail can supply the current for the loaded gate. Keep its power lead off the Pico's 3V3 output and verify that the servo accepts a 3.3 V control signal.
+Connect the OV5647 ribbon to the Grove module with power disconnected and check the ribbon orientation against [Seeed's camera guide](https://wiki.seeedstudio.com/Grove-vision-ai-v2-camera-supported/). For bring-up, power the Grove board through USB-C from the robot PCB’s 5 V rail and connect SDA, SCL and ground to the Pico. Verify that both I²C lines idle at 3.3 V before connecting them. Use an I²C level shifter if your adapter pulls them to 5 V. The Grove uses address `0x62` on the same `Wire` (I²C0) bus as the MPU6050 (`0x68`) and TCS34725 (`0x29`). Connect the three SDA wires together and the three SCL wires together. Power the servo from the PCB 5 V rail if rated for it, and check that the rail can supply the current for the loaded gate. Keep its power lead off the Pico's 3V3 output and verify that the servo accepts a 3.3 V control signal.
 
 ## WS2812B status and identification
 
