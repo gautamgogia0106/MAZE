@@ -1308,13 +1308,13 @@ bool calculateColorThresholds(
     blackProfile.bluePercent
   );
 
+  const float darkerFloorClear = fminf(blueProfile.clear, whiteProfile.clear);
   if (!(
-    blackProfile.clear < blueProfile.clear &&
-    blueProfile.clear < whiteProfile.clear &&
+    blackProfile.clear < darkerFloorClear &&
     blueProfile.bluePercent > otherBlueMax
   )) {
     Serial.println(
-      "Samples do not fit C: BLACK < BLUE < WHITE and Blue%: BLUE highest."
+      "BLACK must have the lowest C reading and BLUE must have the highest Blue%."
     );
 
     Serial.println(
@@ -1324,25 +1324,25 @@ bool calculateColorThresholds(
     return false;
   }
 
-  float blackBlueGap =
-    blueProfile.clear - blackProfile.clear;
-
-  float blueWhiteGap =
-    whiteProfile.clear - blueProfile.clear;
+  const float blackFloorGap = darkerFloorClear - blackProfile.clear;
+  // Brightness guards against outliers. Blue% distinguishes blue from white.
+  const float blueClearHeadroom = fmaxf(
+    1.0f, 0.65f * fabsf(whiteProfile.clear - blueProfile.clear)
+  );
 
   float bluePercentGap =
     blueProfile.bluePercent - otherBlueMax;
 
   blackMax = (int)roundf(
-    blackProfile.clear + 0.35f * blackBlueGap
+    blackProfile.clear + 0.35f * blackFloorGap
   );
 
   blueMin = (int)roundf(
-    blackProfile.clear + 0.65f * blackBlueGap
+    blackProfile.clear + 0.65f * blackFloorGap
   );
 
   blueMax = (int)roundf(
-    blueProfile.clear + 0.65f * blueWhiteGap
+    fminf(65535.0f, blueProfile.clear + blueClearHeadroom)
   );
 
   bluePctMin =

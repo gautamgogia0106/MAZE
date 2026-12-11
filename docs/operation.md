@@ -6,7 +6,7 @@ If valid tile thresholds are saved, the robot skips color calibration and starts
 
 1. Open the Serial Monitor at **115200 baud** and reset the Pico. Keep the chassis still while the MPU6050 measures its offsets.
 2. When the calibration prompt appears, place the sensor over the white, blue, and black samples in turn. Keep the sensor at its normal height and use the lighting expected in the maze. Send the matching command for each tile and wait for the reading before moving the robot.
-3. Send **p** to check the calculated thresholds. The clear channel must read black < blue < white, and blue must have the highest blue-to-clear ratio. If the values fail this check, adjust the setup and recapture.
+3. Send **p** to check the calculated thresholds. Black must have the lowest clear-channel reading, and blue must have the highest blue-to-clear ratio. Blue and white can read in either brightness order. If the values fail this check, adjust the setup and recapture.
 4. Place the robot on the white starting tile and send **s**. A successful save writes the thresholds to Pico flash and starts navigation after a three-second countdown.
 
 | Command | Action |
