@@ -18,7 +18,7 @@ The eight-page A4 handbook includes the shared GP8/GP9 wiring diagram, current U
 
 ## Wiring diagram
 
-The MPU6050, TCS34725 and Grove Vision AI V2 share **GP8 SDA (physical pin 11)** and **GP9 SCL (physical pin 12)** on the Pico. The Pico-side I²C pull-ups go to 3.3 V. Use the wiring guide for the current pinout if you have an older printed handbook.
+The current `final_maze.ino` uses a separate MPU6050 bus. Connect MPU6050 SDA to **GP6 (physical pin 9)** and SCL to **GP7 (physical pin 10)**. The TCS34725 and Grove Vision stay on **GP8 SDA / GP9 SCL**. The published Stage 4 UF2 and the wiring diagrams depict the earlier shared-bus build. Compile and upload `final_maze.ino` for the split-bus wiring.
 
 ![Pico maze robot wiring diagram showing the shared PCB 5 V rail and direct GP15-to-WS2812B DIN connection](docs/pico-maze-wiring.png)
 

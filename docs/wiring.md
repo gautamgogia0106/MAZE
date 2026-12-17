@@ -6,7 +6,9 @@ This diagram matches the Raspberry Pi Pico (RP2040) pin assignments in [final_ma
 
 [Open the zoomable SVG](pico-maze-wiring.svg) · [Download the 4800 × 3750 PNG](pico-maze-wiring.png)
 
-## Signal connections
+> **Current `final_maze.ino` wiring.** The current `final_maze.ino` uses a separate MPU6050 bus. Connect MPU6050 SDA to **GP6 (physical pin 9)** and SCL to **GP7 (physical pin 10)**. The TCS34725 and Grove Vision stay on **GP8 SDA / GP9 SCL**. The published Stage 4 UF2 and the wiring diagrams depict the earlier shared-bus build. Compile and upload `final_maze.ino` for the split-bus wiring.
+
+## Signal connections for the published Stage 4 UF2
 
 ```mermaid
 flowchart LR
