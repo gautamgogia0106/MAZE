@@ -76,7 +76,9 @@ void captureColorProfile(const char *name, ColorProfile &profile);
 // SENSOR OBJECTS
 // ==========================================
 
-MPU6050 mpu(Wire);
+constexpr int MPU_SDA = 6;
+constexpr int MPU_SCL = 7;
+MPU6050 mpu(Wire1);
 
 Adafruit_TCS34725 tcs(
   TCS34725_INTEGRATIONTIME_50MS,
@@ -1429,6 +1431,59 @@ void runColorCalibration() {
 // SETUP
 // ==========================================
 
+void printMazeI2CStatus(byte status) {
+  Serial.print(status);
+  switch (status) {
+    case 0: Serial.println(" = OK"); break;
+    case 2: Serial.println(" = ADDRESS NOT ACKNOWLEDGED"); break;
+    case 3: Serial.println(" = DATA NOT ACKNOWLEDGED"); break;
+    case 5: Serial.println(" = I2C TIMEOUT"); break;
+    default: Serial.println(" = I2C ERROR"); break;
+  }
+}
+
+bool beginMazeMPU() {
+  stopMotors();
+
+  // Restart only the MPU bus; do not disturb the color sensor/camera bus.
+  Wire1.end();
+  Wire1.setSDA(MPU_SDA);
+  Wire1.setSCL(MPU_SCL);
+  Wire1.begin();
+  Wire1.setClock(100000);
+  delay(500);
+
+  int sdaLevel = digitalRead(MPU_SDA);
+  int sclLevel = digitalRead(MPU_SCL);
+  Serial.print("SDA level: "); Serial.println(sdaLevel);
+  Serial.print("SCL level: "); Serial.println(sclLevel);
+
+  if (sdaLevel == LOW || sclLevel == LOW) {
+    Serial.println("MPU I2C LINE HELD LOW - check MPU wiring on GP6/GP7.");
+    return false;
+  }
+
+  const uint8_t addresses[] = {0x68, 0x69};
+  for (uint8_t address : addresses) {
+    Wire1.beginTransmission(address);
+    byte status = Wire1.endTransmission();
+    Serial.print("PROBE 0x"); Serial.print(address, HEX);
+    Serial.print(" | STATUS: "); printMazeI2CStatus(status);
+    if (status != 0) continue;
+
+    mpu.setAddress(address);
+    status = mpu.begin();
+    Serial.print("MPU STATUS: "); printMazeI2CStatus(status);
+    if (status == 0) {
+      Serial.print("MPU CONNECTED AT 0x"); Serial.println(address, HEX);
+      return true;
+    }
+  }
+
+  Serial.println("NO WORKING MPU6050 ON GP6/GP7. Motors remain stopped.");
+  return false;
+}
+
 void setup() {
   // MOTOR SETUP
   pinMode(L1, OUTPUT);
@@ -1478,30 +1533,21 @@ void setup() {
   digitalWrite(FRONT_TRIG, LOW);
   digitalWrite(LEFT_TRIG, LOW);
 
-  // I2C
-  Serial.println("STARTING MPU6050");
-
+  // The color sensor uses the Wire bus on GP8 / GP9.
   Wire.setSDA(I2C_SDA);
   Wire.setSCL(I2C_SCL);
   Wire.begin();
+  Wire.setClock(100000);
 
-  delay(500);
+  // MPU6050 uses a separate controller: Wire1 on GP6 / GP7.
+  Serial.println("STARTING MPU6050: SDA GP6 / SCL GP7 (Wire1)");
 
-  // MPU6050
-  byte status = mpu.begin();
-
-  Serial.print("MPU STATUS: ");
-  Serial.println(status);
-
-  if (status != 0) {
+  while (!beginMazeMPU()) {
     stopMotors();
-
-    while (true) {
-      Serial.println(
-        "MPU FAILED - CHECK MPU6050 WIRING ON GP8/GP9 AND RESET."
-      );
-      delay(1000);
-    }
+    setStatusColor(255, 0, 0);
+    Serial.println("MPU NOT READY - retrying in 2 seconds.");
+    Serial.println("Check MPU power/GND/SDA GP6/SCL GP7. Motors remain stopped.");
+    delay(2000);
   }
 
   setStatusColor(160, 0, 255);

@@ -2,6 +2,8 @@
 
 ## Start the robot
 
+For `tillcolor` and `final_maze`, connect MPU6050 SDA to GP6 and SCL to GP7. The TCS34725 uses GP8 SDA and GP9 SCL. The navigation-only Stage 2 sketch uses GP8/GP9 for the MPU6050.
+
 If valid tile thresholds are saved, the robot skips color calibration and starts three seconds after sensor initialization. Keep it still while the gyro calibrates on every boot. Send `c` during the countdown to calibrate before moving. If the saved record is missing or invalid, the robot stays stopped and prompts you to calibrate.
 
 1. Open the Serial Monitor at **115200 baud** and reset the Pico. Keep the chassis still while the MPU6050 measures its offsets.
