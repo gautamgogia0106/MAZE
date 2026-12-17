@@ -13,12 +13,12 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 
 The eight-page A4 handbook includes the current wiring diagram, firmware downloads, and test steps for all four stages.
 
-- [Download the print-ready PDF](docs/MAZE-Student-Handbook-Split-I2C.pdf?raw=true)
-- [Download the editable Word document](docs/MAZE-Student-Handbook-Split-I2C.docx?raw=true)
+- [Download the print-ready PDF](docs/MAZE-Student-Handbook-GP10-GP11.pdf?raw=true)
+- [Download the editable Word document](docs/MAZE-Student-Handbook-GP10-GP11.docx?raw=true)
 
 ## Wiring diagram
 
-Stages 3 and 4 (`tillcolor` and `final_maze`) use **GP6 SDA (physical pin 9)** and **GP7 SCL (physical pin 10)** for the MPU6050. The TCS34725 and Grove Vision use **GP8 SDA (pin 11)** and **GP9 SCL (pin 12)**. Stage 2 uses GP8/GP9 for the MPU6050.
+Stages 3 and 4 (`tillcolor` and `final_maze`) use **GP6/GP7** (physical pins **9/10**) for the MPU6050, **GP10/GP11** (**14/15**) for the TCS34725, and **GP8/GP9** (**11/12**) for Grove Vision in Stage 4. In each pair, SDA comes first. Stage 2 uses GP8/GP9 for the MPU6050.
 
 ![Pico maze robot wiring diagram showing the shared PCB 5 V rail and direct GP15-to-WS2812B DIN connection](docs/pico-maze-wiring.png)
 
@@ -33,7 +33,7 @@ Flash one UF2 at a time to the **Raspberry Pi Pico (RP2040)** and finish each st
 1. [01-movment.uf2](firmware/01-movment.uf2) — Verify motor directions and stops.
 2. [02-maze_navigation.uf2](firmware/02-maze_navigation.uf2) — Verify sonar, gyro, wall following, and turns.
 3. [03-tillcolor.uf2](firmware/03-tillcolor.uf2) — Verify calibration, the GP15 status strip, and blue/black tile behavior.
-4. [04-final_maze.uf2](firmware/04-final_maze.uf2) — Verify the WS2812B strip and full navigation. Victim vision is enabled on shared GP8 SDA and GP9 SCL. The MG90 dispenser is disabled for camera testing.
+4. [04-final_maze.uf2](firmware/04-final_maze.uf2) — Verify the WS2812B strip and full navigation. Grove Vision is enabled on GP8 SDA and GP9 SCL. The MG90 dispenser is disabled for camera testing.
 
 The stage 2–4 UF2 files use the tested 8 cm front-wall cutoff and 10 cm left-wall target. Measure from the face of the front ultrasonic sensor when checking the cutoff. The robot confirms the front reading after each gyro turn and briefly limits its drive speed on exit. During the corner test, check `SETTLED TURN DEGREES` in Serial Monitor at 115200 baud. The robot stops as soon as it reads a blocked front and requires two valid left echoes above the opening threshold before turning into a gap. For a left turn into a gap, the alignment advance starts at 750 ms. The independent left and right gyro motor cutoffs start at 82° left and 84° right. See [Stage 2](docs/testing.md#2-maze-navigation-only) for how to measure and adjust them.
 

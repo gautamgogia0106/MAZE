@@ -2,7 +2,7 @@
 
 ## Start the robot
 
-For `tillcolor` and `final_maze`, connect MPU6050 SDA to GP6 and SCL to GP7. The TCS34725 uses GP8 SDA and GP9 SCL. The navigation-only Stage 2 sketch uses GP8/GP9 for the MPU6050.
+For `tillcolor` and `final_maze`, connect MPU6050 SDA to GP6 and SCL to GP7. The TCS34725 uses GP10 SDA and GP11 SCL. Grove Vision uses GP8 SDA and GP9 SCL in `final_maze`. The navigation-only Stage 2 sketch uses GP8/GP9 for the MPU6050.
 
 If valid tile thresholds are saved, the robot skips color calibration and starts three seconds after sensor initialization. Keep it still while the gyro calibrates on every boot. Send `c` during the countdown to calibrate before moving. If the saved record is missing or invalid, the robot stays stopped and prompts you to calibrate.
 
@@ -44,7 +44,7 @@ Normal navigation cruises at up to a nominal PWM of 125. With a valid front dist
 
 | Symptom | Check |
 | --- | --- |
-| MPU6050 or TCS34725 startup error | Check GP8/GP9, sensor power, shared ground, and I2C pull-ups. Reset after correcting the wiring. |
+| MPU6050 or TCS34725 startup error | Check the MPU6050 pair for your stage or GP10/GP11 for the TCS34725, then check sensor power, shared ground, and I2C pull-ups. Reset after correcting the wiring. |
 | Wrong direction or turn timeout | Verify motor directions using the motor-only sketch. For a physical left turn, set LEFT_GYRO_SIGN to match the direction of change in MPU Z. Turns time out after four seconds. |
 | Pivot starts too early or too late | Adjust `LEFT_OPENING_ALIGN_MS` after observing the pivot position on white flooring. |
 | Turn overshoots or undershoots | Record `SETTLED TURN DEGREES` and adjust `LEFT_TURN_CUTOFF_DEG` or `RIGHT_TURN_CUTOFF_DEG` as needed. The tested motor cutoffs are 82° left and 84° right. See the [corner tuning test](testing.md#2-maze-navigation-only). |

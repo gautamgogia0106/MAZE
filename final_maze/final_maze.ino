@@ -93,7 +93,7 @@ void captureColorProfile(const char *name, ColorProfile &profile);
 // ==========================================
 // I2C PINS
 // MPU6050: Wire1 (I2C1), SDA GP6 / SCL GP7.
-// TCS34725 + victim camera: Wire (I2C0), SDA GP8 / SCL GP9.
+// Grove Vision: Wire (I2C0), SDA GP8 / SCL GP9.
 // These are GPIO numbers: GP6/GP7 are physical header pins 9/10.
 // ==========================================
 
@@ -122,6 +122,21 @@ Adafruit_TCS34725 tcs(
   TCS34725_INTEGRATIONTIME_50MS,
   TCS34725_GAIN_4X
 );
+
+// GP6/GP7 and GP10/GP11 share I2C1. Select one pin pair at a time.
+void selectMazeI2C1(int sda, int scl) {
+  Wire1.end();
+  Wire1.setSDA(sda);
+  Wire1.setSCL(scl);
+  Wire1.begin();
+  Wire1.setClock(100000);
+}
+
+void readMazeColor(uint16_t *r, uint16_t *g, uint16_t *b, uint16_t *c) {
+  selectMazeI2C1(10, 11);
+  tcs.getRawData(r, g, b, c);
+  selectMazeI2C1(MPU_SDA, MPU_SCL);
+}
 
 // ==========================================
 // MOTOR SETTINGS
@@ -747,7 +762,7 @@ bool turnRight() {
 TileType readTile() {
   uint16_t r, g, b, c;
 
-  tcs.getRawData(&r, &g, &b, &c);
+  readMazeColor(&r, &g, &b, &c);
 
   float bluePercent = 0;
 
@@ -1255,7 +1270,7 @@ void captureColorProfile(
   for (int i = 0; i < samples; i++) {
     uint16_t r, g, b, c;
 
-    tcs.getRawData(&r, &g, &b, &c);
+    readMazeColor(&r, &g, &b, &c);
 
     if (c == 0 || 100.0f * b / c > 100.0f) {
       Serial.println(
@@ -1602,11 +1617,7 @@ bool beginMazeMPU() {
   stopMotors();
 
   // Restart only the MPU bus; do not disturb the color sensor/camera bus.
-  Wire1.end();
-  Wire1.setSDA(MPU_SDA);
-  Wire1.setSCL(MPU_SCL);
-  Wire1.begin();
-  Wire1.setClock(100000);
+  selectMazeI2C1(MPU_SDA, MPU_SCL);
   delay(500);
 
   int sdaLevel = digitalRead(MPU_SDA);
@@ -1689,7 +1700,7 @@ void setup() {
   digitalWrite(FRONT_TRIG, LOW);
   digitalWrite(LEFT_TRIG, LOW);
 
-  // Color sensor and camera keep their existing Wire bus on GP8 / GP9.
+  // The Grove Vision camera uses Wire on GP8 / GP9.
   Wire.setSDA(I2C_SDA);
   Wire.setSCL(I2C_SCL);
   Wire.begin();
@@ -1716,12 +1727,15 @@ void setup() {
   Serial.println("MPU READY");
 
   // TCS34725
-  if (!tcs.begin(TCS34725_ADDRESS, &Wire)) {
+  selectMazeI2C1(10, 11);
+  const bool colorReady = tcs.begin(TCS34725_ADDRESS, &Wire1);
+  selectMazeI2C1(MPU_SDA, MPU_SCL);
+  if (!colorReady) {
     stopMotors();
 
     while (true) {
       Serial.println(
-        "COLOR SENSOR FAILED - CHECK TCS34725 WIRING ON GP8/GP9 AND RESET."
+        "COLOR SENSOR FAILED - CHECK TCS34725 WIRING ON GP10/GP11 AND RESET."
       );
       delay(1000);
     }
