@@ -11,14 +11,14 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 
 ## Student handbook
 
-The eight-page A4 handbook includes the shared GP8/GP9 wiring diagram, current UF2 downloads in test order, tile calibration, the RGB strip colors and five-second blue stop for Stages 3 and 4, and a Grove Vision AI V2 camera test.
+The earlier eight-page A4 handbook includes UF2 downloads in test order, tile calibration, the RGB strip colors and five-second blue stop for Stages 3 and 4, and a Grove Vision AI V2 camera test. Use the diagram and firmware links below for the current Stage 4 build.
 
 - [Download the print-ready PDF](docs/MAZE-Student-Handbook-RGB.pdf?raw=true)
 - [Download the editable Word document](docs/MAZE-Student-Handbook-RGB.docx?raw=true)
 
 ## Wiring diagram
 
-The current `final_maze.ino` uses a separate MPU6050 bus. Connect MPU6050 SDA to **GP6 (physical pin 9)** and SCL to **GP7 (physical pin 10)**. The TCS34725 and Grove Vision stay on **GP8 SDA / GP9 SCL**. The published Stage 4 UF2 and the wiring diagrams depict the earlier shared-bus build. Compile and upload `final_maze.ino` for the split-bus wiring.
+Stage 4 (`final_maze`) uses **GP6 SDA (physical pin 9)** and **GP7 SCL (physical pin 10)** for the MPU6050. The TCS34725 and Grove Vision share **GP8 SDA (pin 11)** and **GP9 SCL (pin 12)**. Stages 2 and 3 use GP8/GP9 for the MPU6050.
 
 ![Pico maze robot wiring diagram showing the shared PCB 5 V rail and direct GP15-to-WS2812B DIN connection](docs/pico-maze-wiring.png)
 
