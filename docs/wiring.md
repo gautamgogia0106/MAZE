@@ -6,9 +6,12 @@ This diagram matches the Raspberry Pi Pico (RP2040) pin assignments in [final_ma
 
 [Open the zoomable SVG](pico-maze-wiring.svg) · [Download the 4800 × 3750 PNG](pico-maze-wiring.png)
 
-> Stages 3 and 4 (`tillcolor` and `final_maze`) use **GP6/GP7** (physical pins **9/10**) for the MPU6050, **GP10/GP11** (**14/15**) for the TCS34725, and **GP8/GP9** (**11/12**) for Grove Vision in Stage 4. In each pair, SDA comes first. Stage 2 uses GP8/GP9 for the MPU6050.
+> Stages 3 and 4 (`tillcolor` and `final_maze`) use **GP6/GP7** (physical pins **9/10**) for the MPU6050, **GP10/GP11** (**14/15**) for the TCS34725, and **GP8/GP9** (**11/12**) for Grove Vision in Stage 4. In each pair, SDA comes first. Stage 2 uses the same GP6/GP7 connection for the MPU6050.
 
 ## Signal connections for Stage 4
+
+Keep all three SDA/SCL pairs separate. The sketch switches `Wire1` to GP10/GP11 for each TCS34725 read and restores GP6/GP7 for the MPU6050. Grove Vision stays on `Wire` at GP8/GP9. The default build drives eight strip pixels and leaves the GP14 dispenser disabled.
+
 
 ```mermaid
 flowchart LR
@@ -55,7 +58,7 @@ flowchart LR
 | TCS34725 | SDA | GP10 | 14 |
 | MPU6050 | SCL | GP7 | 10 |
 | TCS34725 | SCL | GP11 | 15 |
-| MG90 | Signal | GP14 | 19 |
+| MG90 | Signal (disabled by default) | GP14 | 19 |
 | WS2812B strip | DIN, direct connection | GP15 | 20 |
 | Front ultrasonic | TRIG | GP16 | 21 |
 | Front ultrasonic | ECHO after any required level conversion | GP17 | 22 |
@@ -65,6 +68,8 @@ flowchart LR
 [Official Pico pinout](https://pip-assets.raspberrypi.com/categories/610-raspberry-pi-pico/documents/RP-008309-DS-1-Pico-R3-A4-Pinout.pdf)
 
 ## Power and common ground
+
+Use a Pico GND pin such as physical pin 38 for the common signal ground. Return motor and servo supply currents directly to PCB ground.
 
 The robot PCB's regulated 5 V rail is the shared source for the build. Feed 5 V only into terminals rated for it. Use a regulated 3.3 V branch derived from the same PCB rail for any 3.3 V-only breakout. Pico GPIO and the Pico side of all I²C connections use 3.3 V logic.
 

@@ -1,5 +1,7 @@
 # Step-by-step robot testing
 
+Keep the MPU6050 on GP6/GP7 from Stage 2 onward. Follow the [Stage 4 wiring diagram](pico-maze-wiring.svg) and [pin table](wiring.md#signal-connections-for-stage-4).
+
 Test one sketch at a time on the Raspberry Pi Pico. Complete each stage before uploading the next sketch.
 
 1. [Movement test](#1-movement-test)
@@ -45,7 +47,7 @@ Run five left turns and five right turns and record `SETTLED TURN DEGREES` at 11
 ## 3. Tile color and maze navigation
 
 **Sketch** [tillcolor.ino](../tillcolor/tillcolor.ino)  
-**Hardware** Move the MPU6050 SDA to GP6 and SCL to GP7. Add the downward-facing TCS34725 on GP10 SDA and GP11 SCL and the WS2812B strip on GP15. **Libraries** Install `MPU6050_light`, `Adafruit TCS34725`, and `Adafruit NeoPixel`.
+**Hardware** Keep the MPU6050 SDA on GP6 and SCL on GP7. Add the downward-facing TCS34725 on GP10 SDA and GP11 SCL and the WS2812B strip on GP15. **Libraries** Install `MPU6050_light`, `Adafruit TCS34725`, and `Adafruit NeoPixel`.
 
 1. Upload and watch for the startup message. If valid thresholds are already saved, send `c` during the three-second startup countdown to repeat this test. With no valid record, the calibration prompt appears automatically. At the sensor's mounted height, use `w` on white, `b` on blue, and `k` on black. Use `p` to preview the thresholds. Black must have the lowest clear reading (`C`), and blue must have the highest Blue %. Blue and white can read in either brightness order. If the sketch rejects them, check lighting and sensor height, then recapture.
 2. Put the robot on white and send `s` to save calibration and start the three-second countdown. Do the first run with the wheels raised. The strip status pixels glow purple during MPU6050 and tile calibration, then green after calibration. The first pixel is reserved for the final maze sketch.

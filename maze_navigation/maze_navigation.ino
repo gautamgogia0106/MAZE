@@ -9,8 +9,8 @@
 #define L2 1
 #define R1 2
 #define R2 3
-#define I2C_SDA 8
-#define I2C_SCL 9
+#define MPU_SDA 6
+#define MPU_SCL 7
 #define FRONT_TRIG 16
 #define FRONT_ECHO 17
 #define LEFT_TRIG 20
@@ -44,7 +44,7 @@ unsigned long lastTurnTime = 0;
 bool postTurnFrontCheck = false;
 unsigned long ignoreLeftUntil = 0;
 
-MPU6050 mpu(Wire);
+MPU6050 mpu(Wire1);
 
 void setMotors(int leftSpeed, int rightSpeed) {
   leftSpeed = constrain(leftSpeed, -255, 255);
@@ -473,11 +473,12 @@ void setup() {
   digitalWrite(LEFT_TRIG, LOW);
 
   // I2C
-  Serial.println("STARTING MPU6050");
+  Serial.println("STARTING MPU6050: SDA GP6 / SCL GP7 (Wire1)");
 
-  Wire.setSDA(I2C_SDA);
-  Wire.setSCL(I2C_SCL);
-  Wire.begin();
+  Wire1.setSDA(MPU_SDA);
+  Wire1.setSCL(MPU_SCL);
+  Wire1.begin();
+  Wire1.setClock(100000);
 
   delay(500);
 
@@ -492,7 +493,7 @@ void setup() {
 
     while (true) {
       Serial.println(
-        "MPU FAILED - CHECK MPU6050 WIRING ON GP8/GP9 AND RESET."
+        "MPU FAILED - CHECK MPU6050 WIRING ON GP6/GP7 AND RESET."
       );
       delay(1000);
     }

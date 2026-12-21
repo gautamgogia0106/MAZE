@@ -1,5 +1,6 @@
 #include <Arduino.h>
 
+// Stage 1 uses only the final driver pins. Leave sensors connected.
 // LEFT MOTOR
 // PWM polarity matches the motor leads on the tested robot.
 #define L1 0

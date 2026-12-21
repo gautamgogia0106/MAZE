@@ -18,11 +18,26 @@ The eight-page A4 handbook includes the current wiring diagram, firmware downloa
 
 ## Wiring diagram
 
-Stages 3 and 4 (`tillcolor` and `final_maze`) use **GP6/GP7** (physical pins **9/10**) for the MPU6050, **GP10/GP11** (**14/15**) for the TCS34725, and **GP8/GP9** (**11/12**) for Grove Vision in Stage 4. In each pair, SDA comes first. Stage 2 uses GP8/GP9 for the MPU6050.
+![Stage 4 Pico wiring for the motor driver, three I²C modules, both ultrasonic sensors, servo, LED strip and power](docs/pico-maze-wiring.svg)
 
-![Pico maze robot wiring diagram showing the shared PCB 5 V rail and direct GP15-to-WS2812B DIN connection](docs/pico-maze-wiring.png)
+[Zoomable SVG](docs/pico-maze-wiring.svg) · [Full-resolution PNG](docs/pico-maze-wiring.png) · [Power and wiring guide](docs/wiring.md)
 
-[Open the full-resolution PNG](docs/pico-maze-wiring.png) · [Read the wiring guide](docs/wiring.md)
+| Stage 4 connection | Pico GPIO | Physical pins |
+| --- | --- | --- |
+| Left motor driver L1 / L2 | GP0 / GP1 | 1 / 2 |
+| Right motor driver R1 / R2 | GP2 / GP3 | 4 / 5 |
+| MPU6050 SDA / SCL | GP6 / GP7 | 9 / 10 |
+| Grove Vision AI V2 SDA / SCL | GP8 / GP9 | 11 / 12 |
+| TCS34725 SDA / SCL | GP10 / GP11 | 14 / 15 |
+| MG90 signal (disabled by default) | GP14 | 19 |
+| WS2812B DIN (8 pixels) | GP15 | 20 |
+| Front ultrasonic TRIG / ECHO | GP16 / GP17 | 21 / 22 |
+| Left ultrasonic TRIG / ECHO | GP20 / GP21 | 26 / 27 |
+| Common ground | GND | 38, for example |
+
+Connect the motors to the driver outputs. Use a separate [voltage divider](docs/wiring.md#ultrasonic-echo) on each 5 V ECHO line. Keep all Pico inputs at 3.3 V logic.
+
+**Changing stages.** Keep the MPU6050 on GP6/GP7 throughout Stages 2–4. With power off, add the TCS34725 on GP10/GP11. Keep both pairs separate. The firmware switches `Wire1` between them. Stage 4 adds Grove Vision on GP8/GP9 using `Wire`.
 
 ## Robot test sequence
 
@@ -66,7 +81,7 @@ On later boots, valid saved thresholds are reused automatically. Recalibrate if 
 
 ## Navigation-only sketch
 
-Open [`maze_navigation.ino`](maze_navigation/maze_navigation.ino), select **Raspberry Pi Pico**, and install **MPU6050_light**. The sketch uses the same motor pins (GP0–GP3), MPU6050 I²C pins (GP8/GP9), front sonar (GP16/GP17), and left sonar (GP20/GP21). See the [wiring guide](docs/wiring.md) for power and echo voltage protection.
+Open [`maze_navigation.ino`](maze_navigation/maze_navigation.ino), select **Raspberry Pi Pico**, and install **MPU6050_light** and **Adafruit NeoPixel**. The sketch uses the same motor pins (GP0–GP3), MPU6050 I²C pins (GP6/GP7), front sonar (GP16/GP17), and left sonar (GP20/GP21). See the [wiring guide](docs/wiring.md) for power and echo voltage protection.
 
 Keep the robot still during MPU6050 calibration and raise the wheels for the first test. The robot starts driving after a three-second countdown without any serial commands. Use the **115200 baud** Serial Monitor to see range, yaw, and turn messages. Use a test course without black drop-off tiles. This sketch follows walls and has no floor-tile detection. For automatic front sonar recovery and left echo behavior, see [navigation faults](docs/operation.md#navigation-faults).
 

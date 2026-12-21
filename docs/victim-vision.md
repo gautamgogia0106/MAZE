@@ -1,5 +1,7 @@
 # Victim vision and kit dispenser
 
+Check the camera, strip and optional servo against the [Stage 4 wiring diagram](pico-maze-wiring.svg) and [pin table](wiring.md#signal-connections-for-stage-4).
+
 This firmware implements the identification signal in sections 4.2 and 5.6 of the [2026 RoboCupJunior Rescue Maze final rules](https://rescue.rcj.cloud/events/2026/Rules/RCJRescueMaze2026-final.pdf). It uses a left-facing OV5647, the Grove Vision AI V2 for onboard inference, and a dedicated red identification pixel visible to the referee.
 
 ## Connections

@@ -55,8 +55,10 @@ void captureColorProfile(const char *name, ColorProfile &profile);
 // MPU6050 + TCS34725
 // ==========================================
 
-#define I2C_SDA 8
-#define I2C_SCL 9
+constexpr int MPU_SDA = 6;
+constexpr int MPU_SCL = 7;
+constexpr int TCS_SDA = 10;
+constexpr int TCS_SCL = 11;
 
 // ==========================================
 // ULTRASONIC PINS
@@ -76,8 +78,7 @@ void captureColorProfile(const char *name, ColorProfile &profile);
 // SENSOR OBJECTS
 // ==========================================
 
-constexpr int MPU_SDA = 6;
-constexpr int MPU_SCL = 7;
+
 MPU6050 mpu(Wire1);
 
 Adafruit_TCS34725 tcs(
@@ -95,7 +96,7 @@ void selectMazeI2C1(int sda, int scl) {
 }
 
 void readMazeColor(uint16_t *r, uint16_t *g, uint16_t *b, uint16_t *c) {
-  selectMazeI2C1(10, 11);
+  selectMazeI2C1(TCS_SDA, TCS_SCL);
   tcs.getRawData(r, g, b, c);
   selectMazeI2C1(MPU_SDA, MPU_SCL);
 }
@@ -1544,11 +1545,7 @@ void setup() {
   digitalWrite(FRONT_TRIG, LOW);
   digitalWrite(LEFT_TRIG, LOW);
 
-  // Initialize the GP8/GP9 hardware bus.
-  Wire.setSDA(I2C_SDA);
-  Wire.setSCL(I2C_SCL);
-  Wire.begin();
-  Wire.setClock(100000);
+  // GP8/GP9 remain available for Grove Vision.
 
   // MPU6050 uses a separate controller: Wire1 on GP6 / GP7.
   Serial.println("STARTING MPU6050: SDA GP6 / SCL GP7 (Wire1)");
@@ -1571,7 +1568,7 @@ void setup() {
   Serial.println("MPU READY");
 
   // TCS34725
-  selectMazeI2C1(10, 11);
+  selectMazeI2C1(TCS_SDA, TCS_SCL);
   const bool colorReady = tcs.begin(TCS34725_ADDRESS, &Wire1);
   selectMazeI2C1(MPU_SDA, MPU_SCL);
   if (!colorReady) {

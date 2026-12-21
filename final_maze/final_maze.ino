@@ -99,8 +99,10 @@ void captureColorProfile(const char *name, ColorProfile &profile);
 
 #define MPU_SDA 6
 #define MPU_SCL 7
-#define I2C_SDA 8
-#define I2C_SCL 9
+constexpr int TCS_SDA = 10;
+constexpr int TCS_SCL = 11;
+#define GROVE_SDA 8
+#define GROVE_SCL 9
 
 // ==========================================
 // ULTRASONIC PINS
@@ -133,7 +135,7 @@ void selectMazeI2C1(int sda, int scl) {
 }
 
 void readMazeColor(uint16_t *r, uint16_t *g, uint16_t *b, uint16_t *c) {
-  selectMazeI2C1(10, 11);
+  selectMazeI2C1(TCS_SDA, TCS_SCL);
   tcs.getRawData(r, g, b, c);
   selectMazeI2C1(MPU_SDA, MPU_SCL);
 }
@@ -1616,7 +1618,7 @@ void printMazeI2CStatus(byte status) {
 bool beginMazeMPU() {
   stopMotors();
 
-  // Restart only the MPU bus; do not disturb the color sensor/camera bus.
+  // Restart only the MPU bus; do not disturb the Grove camera bus.
   selectMazeI2C1(MPU_SDA, MPU_SCL);
   delay(500);
 
@@ -1701,8 +1703,8 @@ void setup() {
   digitalWrite(LEFT_TRIG, LOW);
 
   // The Grove Vision camera uses Wire on GP8 / GP9.
-  Wire.setSDA(I2C_SDA);
-  Wire.setSCL(I2C_SCL);
+  Wire.setSDA(GROVE_SDA);
+  Wire.setSCL(GROVE_SCL);
   Wire.begin();
   Wire.setClock(100000);
 
@@ -1727,7 +1729,7 @@ void setup() {
   Serial.println("MPU READY");
 
   // TCS34725
-  selectMazeI2C1(10, 11);
+  selectMazeI2C1(TCS_SDA, TCS_SCL);
   const bool colorReady = tcs.begin(TCS34725_ADDRESS, &Wire1);
   selectMazeI2C1(MPU_SDA, MPU_SCL);
   if (!colorReady) {
