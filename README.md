@@ -9,6 +9,12 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 | [maze_navigation/maze_navigation.ino](maze_navigation/maze_navigation.ino) | Navigation only with MPU6050 and front/left ultrasonic sensors |
 | [movment/movment.ino](movment/movment.ino) | Repeating forward, reverse, left, and right motor test |
 
+## Camera and dispenser bench test
+
+[Download the test UF2](firmware/vision_test.uf2?raw=true) · [Arduino sketch](vision_test/vision_test.ino) · [Step-by-step instructions](docs/vision-test.md)
+
+Test Grove Vision and the MG90 without running navigation. At 115200 baud, send `?` for controls and `v` for camera preview. Only use `a` after checking the model and gate.
+
 ## Student handbook
 
 The eight-page A4 handbook includes the current wiring diagram, firmware downloads, and test steps for all four stages.
