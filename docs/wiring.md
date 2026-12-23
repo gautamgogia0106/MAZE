@@ -10,7 +10,7 @@ This diagram matches the Raspberry Pi Pico (RP2040) pin assignments in [final_ma
 
 ## Signal connections for Stage 4
 
-Keep all three SDA/SCL pairs separate. The sketch switches `Wire1` to GP10/GP11 for each TCS34725 read and restores GP6/GP7 for the MPU6050. Grove Vision stays on `Wire` at GP8/GP9. The default build drives eight strip pixels and leaves the GP14 dispenser disabled.
+Keep all three SDA/SCL pairs separate. The sketch switches `Wire1` to GP10/GP11 for each TCS34725 read and restores GP6/GP7 for the MPU6050. Grove Vision stays on `Wire` at GP8/GP9. The default build drives eight strip pixels and enables the GP14 dispenser.
 
 
 ```mermaid
@@ -58,7 +58,7 @@ flowchart LR
 | TCS34725 | SDA | GP10 | 14 |
 | MPU6050 | SCL | GP7 | 10 |
 | TCS34725 | SCL | GP11 | 15 |
-| MG90 | Signal (disabled by default) | GP14 | 19 |
+| MG90 | Signal | GP14 | 19 |
 | WS2812B strip | DIN, direct connection | GP15 | 20 |
 | Front ultrasonic | TRIG | GP16 | 21 |
 | Front ultrasonic | ECHO after any required level conversion | GP17 | 22 |

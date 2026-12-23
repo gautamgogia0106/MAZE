@@ -1,4 +1,4 @@
-﻿# Pico Maze Robot
+# Pico Maze Robot
 
 Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It follows the left wall using front and left ultrasonic sensors, uses an MPU6050 to hold its heading and measure turns, and uses a TCS34725 to detect floor tiles.
 
@@ -29,7 +29,7 @@ The eight-page A4 handbook includes the current wiring diagram, firmware downloa
 | MPU6050 SDA / SCL | GP6 / GP7 | 9 / 10 |
 | Grove Vision AI V2 SDA / SCL | GP8 / GP9 | 11 / 12 |
 | TCS34725 SDA / SCL | GP10 / GP11 | 14 / 15 |
-| MG90 signal (disabled by default) | GP14 | 19 |
+| MG90 signal | GP14 | 19 |
 | WS2812B DIN (8 pixels) | GP15 | 20 |
 | Front ultrasonic TRIG / ECHO | GP16 / GP17 | 21 / 22 |
 | Left ultrasonic TRIG / ECHO | GP20 / GP21 | 26 / 27 |
@@ -48,7 +48,7 @@ Flash one UF2 at a time to the **Raspberry Pi Pico (RP2040)** and finish each st
 1. [01-movment.uf2](firmware/01-movment.uf2) — Verify motor directions and stops.
 2. [02-maze_navigation.uf2](firmware/02-maze_navigation.uf2) — Verify sonar, gyro, wall following, and turns.
 3. [03-tillcolor.uf2](firmware/03-tillcolor.uf2) — Verify calibration, the GP15 status strip, and blue/black tile behavior.
-4. [04-final_maze.uf2](firmware/04-final_maze.uf2) — Verify the WS2812B strip and full navigation. Grove Vision is enabled on GP8 SDA and GP9 SCL. The MG90 dispenser is disabled for camera testing.
+4. [04-final_maze.uf2](firmware/04-final_maze.uf2) — Verify the WS2812B strip and full navigation. Grove Vision is enabled on GP8 SDA and GP9 SCL. The MG90 dispenser is enabled on GP14. Test with the gate empty first.
 
 The stage 2–4 UF2 files use the tested 8 cm front-wall cutoff and 10 cm left-wall target. Measure from the face of the front ultrasonic sensor when checking the cutoff. The robot confirms the front reading after each gyro turn and briefly limits its drive speed on exit. During the corner test, check `SETTLED TURN DEGREES` in Serial Monitor at 115200 baud. The robot stops as soon as it reads a blocked front and requires two valid left echoes above the opening threshold before turning into a gap. For a left turn into a gap, the alignment advance starts at 750 ms. The independent left and right gyro motor cutoffs start at 82° left and 84° right. See [Stage 2](docs/testing.md#2-maze-navigation-only) for how to measure and adjust them.
 

@@ -27,8 +27,8 @@ constexpr int VICTIM_BLINK_COUNT = 5;
 constexpr int VICTIM_CLEAR_FRAMES = 3;
 constexpr int VICTIM_CLASS_COUNT = 3;
 
-// Keep disabled until one calibrated sweep releases exactly one kit.
-constexpr bool KIT_DISPENSER_ENABLED = false;
+// Test unloaded first. Calibrate one kit per sweep before running the maze.
+constexpr bool KIT_DISPENSER_ENABLED = true;
 constexpr int KIT_SERVO_PIN = 14;
 constexpr int KIT_CLOSED_ANGLE = 20;
 constexpr int KIT_RELEASE_ANGLE = 70;
