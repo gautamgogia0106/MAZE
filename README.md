@@ -1,6 +1,113 @@
-# Pico Maze Robot
+# Pico Maze Robot | Grade 5
 
-Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It follows the left wall using front and left ultrasonic sensors, uses an MPU6050 to hold its heading and measure turns, and uses a TCS34725 to detect floor tiles.
+[Download the student PDF](docs/MAZE-Grade-5.pdf?raw=true)
+
+## Meet your maze robot
+
+Can you help a robot find its way and drop the right number of rescue kits?
+
+### What does each part do?
+
+- The Pico is a tiny computer. It runs the steps you give it.
+- Two sensors use sound to find walls. A gyro tells the robot how far it has turned.
+- A color sensor looks at the floor. A camera looks for signs on the left wall.
+- A small motor called a servo opens a gate. A kit falls out when the gate opens.
+
+### Get ready with an adult
+
+- Ask an adult to check the wires and power. Turn off the robot and unplug USB before changing wires.
+- Put the robot on a stand so its wheels can spin in the air. Empty the gate. Keep hands and hair away from moving parts.
+- Find the power switch. Ask your helper to stay near it. The robot can start moving on its own.
+
+> Point to the part that spots a wall. Which part spots a sign?
+
+## Give the Pico a job
+
+A program is a list of steps. Each blue link below gives the Pico one job. The file name ends in .uf2.
+
+### Pick one file at a time
+
+- [Wheels   /   01-movment.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/01-movment.uf2)
+- [Walls   /   02-maze_navigation.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/02-maze_navigation.uf2)
+- [Colors   /   03-tillcolor.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/03-tillcolor.uf2)
+- [Camera and gate   /   vision_test.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/vision_test.uf2)
+- [Full maze   /   04-final_maze.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/04-final_maze.uf2)
+
+### Copy the file with your helper
+
+- 1. Start with Wheels. Download the file to your computer.
+- 2. With the wheels up and battery off, hold BOOTSEL on the Pico. Plug its USB cable into the computer. Let go.
+- 3. Open the drive called RPI-RP2. Copy the file to it. The drive goes away when the Pico starts its new job.
+- 4. In Arduino IDE, pick the Pico port. Open Serial Monitor and choose 115200. This is where you read and send messages.
+
+> Each new file replaces the last one.
+
+## Wheels, walls and colors
+
+Try one job at a time. Use the file list above each time you switch jobs.
+
+### 1. Wheels • On the stand
+
+- Watch the wheels go forward, backward, left and right. They pause between moves. The test repeats. Turn it off when you finish.
+
+### 2. Walls • On a flat floor
+
+- Ask your helper to set up a short maze with a left wall and a corner. Keep the robot still while it starts.
+- Look for a gap of about 10 cm between the left sensor and the wall. Does the robot turn before it hits the wall?
+
+### 3. Colors • Back on the stand
+
+- Keep the floor sensor at its usual height above each sample. If it already knows the colors, send c during the three-second countdown to teach it again.
+- Send one letter at a time. Use w on white, b on blue and k on black. Wait for a reply each time. Send p to check.
+- Put white under the sensor. Send s to save and start. On a flat course, blue means wait five seconds. Black means back away. Use black paper, never a real drop.
+
+> If the colors are mixed up, check the light and try again with the sensor at the same height.
+
+## Try the camera and gate
+
+Load Camera and gate. The wheels stay still. Start with an empty gate. Send one command at a time in Serial Monitor.
+
+### Read the signs first
+
+- Send ? for help. Look for VICTIM CAMERA READY. This means the Pico can talk to the camera.
+- Send v to see what the camera finds. Show one sign at a time. Check its number below. The gate stays still.
+- If the numbers are wrong, stop. Ask an adult to check the picture model on the camera. The Pico file does not teach it the signs.
+
+### Check the empty gate
+
+- Send c to close it. Send o to open it. Send c again. If the gate gets stuck, switch off power and tell your helper.
+- Send 1 for one opening. Wait for it to close. Send 2 for two openings. These tests also work without a camera.
+
+### Match a sign to a kit count
+
+- Send a to try one sign. The camera must see the same sign twice with a score of at least 80% each time. Send a again for the next sign.
+- 0   Φ   PHI = 2 kits      1   Ψ   PSI = 1 kit      2   Ω   OMEGA = 0 kits
+
+> In this test, s stops the test and closes the gate if in use. In Colors, s saves and starts.
+
+## Run a rescue mission
+
+First try the kit gate on the stand. Then let your robot try a short maze with a helper.
+
+### Try one real kit
+
+- Stay in Camera and gate. Switch off power to load one kit. Turn it on and send 1. Did just one kit fall out?
+- The Pico counts gate moves, even when empty. It starts at eight after a restart. Send r to reset the test count to eight. Always check the real kits yourself.
+
+### Load Full maze
+
+- Use the last file above. Start with the gate empty. Keep the robot still on white while it starts. The gate may move at startup.
+- Put a sign on the left wall about 10 cm from the left sensor. Put a wall ahead, about 30 cm away. Both wall sensors need a clear view.
+- Watch for five red flashes. Then count the gate openings. Show a blank wall for three clear camera views before the next sign.
+- When the empty test works, switch off power. Ask your helper to load the kits. Try a short run on the floor.
+
+> The full maze program checks for signs only when the left wall is 12.5 cm away or closer.
+
+## For grown-ups and teachers
+
+[Wiring diagram](docs/pico-maze-wiring.png) · [Power and wiring](docs/wiring.md) · [Camera model](docs/victim-vision.md) · [Gate test](docs/vision-test.md) · [Course tests](docs/testing.md) · [Troubleshooting](docs/operation.md)
+
+## Code and build notes
 
 | Sketch | Purpose |
 | --- | --- |
@@ -8,89 +115,10 @@ Arduino firmware for a Raspberry Pi Pico robot built for RoboCup Rescue Maze. It
 | [tillcolor/tillcolor.ino](tillcolor/tillcolor.ino) | Autonomous maze navigation and interactive color calibration |
 | [maze_navigation/maze_navigation.ino](maze_navigation/maze_navigation.ino) | Navigation only with MPU6050 and front/left ultrasonic sensors |
 | [movment/movment.ino](movment/movment.ino) | Repeating forward, reverse, left, and right motor test |
-
-## Camera and dispenser bench test
-
-[Download the test UF2](firmware/vision_test.uf2?raw=true) · [Arduino sketch](vision_test/vision_test.ino) · [Step-by-step instructions](docs/vision-test.md)
-
-Test Grove Vision and the MG90 without running navigation. At 115200 baud, send `?` for controls and `v` for camera preview. Only use `a` after checking the model and gate.
-
-## Student handbook
-
-The eight-page A4 handbook includes the current wiring diagram, firmware downloads, and test steps for all four stages.
-
-- [Download the print-ready PDF](docs/MAZE-Student-Handbook-GP10-GP11.pdf?raw=true)
-- [Download the editable Word document](docs/MAZE-Student-Handbook-GP10-GP11.docx?raw=true)
-
-## Wiring diagram
-
-![Stage 4 Pico wiring for the motor driver, three I²C modules, both ultrasonic sensors, servo, LED strip and power](docs/pico-maze-wiring.svg)
-
-[Zoomable SVG](docs/pico-maze-wiring.svg) · [Full-resolution PNG](docs/pico-maze-wiring.png) · [Power and wiring guide](docs/wiring.md)
-
-| Stage 4 connection | Pico GPIO | Physical pins |
-| --- | --- | --- |
-| Left motor driver L1 / L2 | GP0 / GP1 | 1 / 2 |
-| Right motor driver R1 / R2 | GP2 / GP3 | 4 / 5 |
-| MPU6050 SDA / SCL | GP6 / GP7 | 9 / 10 |
-| Grove Vision AI V2 SDA / SCL | GP8 / GP9 | 11 / 12 |
-| TCS34725 SDA / SCL | GP10 / GP11 | 14 / 15 |
-| MG90 signal | GP14 | 19 |
-| WS2812B DIN (8 pixels) | GP15 | 20 |
-| Front ultrasonic TRIG / ECHO | GP16 / GP17 | 21 / 22 |
-| Left ultrasonic TRIG / ECHO | GP20 / GP21 | 26 / 27 |
-| Common ground | GND | 38, for example |
-
-Connect the motors to the driver outputs. Use a separate [voltage divider](docs/wiring.md#ultrasonic-echo) on each 5 V ECHO line. Keep all Pico inputs at 3.3 V logic.
-
-**Changing stages.** Keep the MPU6050 on GP6/GP7 throughout Stages 2–4. With power off, add the TCS34725 on GP10/GP11. Keep both pairs separate. The firmware switches `Wire1` between them. Stage 4 adds Grove Vision on GP8/GP9 using `Wire`.
-
-## Robot test sequence
-
-Stages 2–4 use the GP15 RGB strip. The status pixels glow purple during gyro turns, their brief settling period, and the three-second startup countdown. The pixels turn green when the turn or countdown is complete.
-
-Flash one UF2 at a time to the **Raspberry Pi Pico (RP2040)** and finish each stage before moving on. See the [step-by-step test guide](docs/testing.md) for wiring, calibration, and pass checks.
-
-1. [01-movment.uf2](firmware/01-movment.uf2) — Verify motor directions and stops.
-2. [02-maze_navigation.uf2](firmware/02-maze_navigation.uf2) — Verify sonar, gyro, wall following, and turns.
-3. [03-tillcolor.uf2](firmware/03-tillcolor.uf2) — Verify calibration, the GP15 status strip, and blue/black tile behavior.
-4. [04-final_maze.uf2](firmware/04-final_maze.uf2) — Verify the WS2812B strip and full navigation. Grove Vision is enabled on GP8 SDA and GP9 SCL. The MG90 dispenser is enabled on GP14. Test with the gate empty first.
-
-The stage 2–4 UF2 files use the tested 8 cm front-wall cutoff and 10 cm left-wall target. Measure from the face of the front ultrasonic sensor when checking the cutoff. The robot confirms the front reading after each gyro turn and briefly limits its drive speed on exit. During the corner test, check `SETTLED TURN DEGREES` in Serial Monitor at 115200 baud. The robot stops as soon as it reads a blocked front and requires two valid left echoes above the opening threshold before turning into a gap. For a left turn into a gap, the alignment advance starts at 750 ms. The independent left and right gyro motor cutoffs start at 82° left and 84° right. See [Stage 2](docs/testing.md#2-maze-navigation-only) for how to measure and adjust them.
-
-These builds use the corrected motor polarity and faster speed settings for the tested robot. Normal navigation cruises at up to PWM 125 and slows on approach. Turns use PWM 120. Stage 3 uses the camera-free tile-color sketch. Stages 3 and 4 reuse valid saved color thresholds at boot and start after a three-second countdown. Send `c` during the countdown to recalibrate. To flash, hold **BOOTSEL** while connecting the Pico by USB and copy the selected file onto **RPI-RP2**. Use **115200 baud** in Serial Monitor.
-
-## Build and upload
+| [vision_test.ino](vision_test/vision_test.ino) | Camera and gate test |
 
 1. In Arduino IDE Preferences, add the Arduino-Pico package index to **Additional Boards Manager URLs**. [Arduino-Pico installation guide](https://github.com/earlephilhower/arduino-pico/blob/master/docs/install.rst)
-   
+
    `https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json`
 2. In Boards Manager, install **Raspberry Pi Pico/RP2040/RP2350** by Earle F. Philhower, III. Select **Raspberry Pi Pico** under Tools > Board.
-3. In Library Manager, install **MPU6050_light** and **Adafruit TCS34725**. Accept any requested dependencies. The Arduino-Pico core supplies Wire and EEPROM. Install **Adafruit NeoPixel** for the maze navigation, tile-color, and final maze sketches. Install **Seeed Arduino SSCMA** for the final maze sketch. The motor test only needs the board core.
-4. Connect the hardware using the [complete wiring diagram](docs/wiring.md). Open one sketch at a time and select the Pico's port. For the initial upload, hold **BOOTSEL** while plugging in the Pico by USB and use the UF2 upload option if the serial port is unavailable.
-5. Upload `movment.ino` first with the wheels raised. After about two seconds it starts cycling through four directions at two seconds each, with a one-second stop between them. Verify each direction against the Serial Monitor at **115200 baud**.
-6. Upload `final_maze/final_maze.ino`. Keep the robot still while the gyro measures offsets, then follow the [calibration and operation guide](docs/operation.md) before running it on the maze.
-
-Each sketch is stored in a directory matching its filename so Arduino IDE can open it independently.
-
-## Tile color calibration
-
-Use this process with `tillcolor.ino` or `final_maze.ino`.
-
-1. Open Arduino IDE's **Serial Monitor at 115200 baud** and reset the Pico. Keep the robot still while the MPU6050 measures its offsets. The color prompt appears automatically if flash has no valid thresholds. If thresholds are already saved, send `c` during the three-second startup countdown to recalibrate before moving.
-2. Put the TCS34725 over the **white** sample and send `w`. Wait for the reading before moving the robot.
-3. Repeat over **blue** with `b`, then over **black** with `k`. Keep the sensor at its installed height and use the lighting you expect on the course.
-4. Send `p` to preview the thresholds. Black must have the lowest clear-channel reading, and blue must have the highest blue-to-clear ratio. Blue and white can read in either brightness order. If the samples are rejected, check the lighting and mounting height, then send `r` to clear the samples and capture all three again.
-5. Put the robot on the **white starting tile** and send `s`. The Pico saves the thresholds to flash and **starts moving after three seconds**. Keep the wheels raised for the first test.
-
-On later boots, valid saved thresholds are reused automatically. Recalibrate if the tiles, lighting, or sensor height change. [Calibration and troubleshooting guide](docs/operation.md#start-the-robot)
-
-## Navigation-only sketch
-
-Open [`maze_navigation.ino`](maze_navigation/maze_navigation.ino), select **Raspberry Pi Pico**, and install **MPU6050_light** and **Adafruit NeoPixel**. The sketch uses the same motor pins (GP0–GP3), MPU6050 I²C pins (GP6/GP7), front sonar (GP16/GP17), and left sonar (GP20/GP21). See the [wiring guide](docs/wiring.md) for power and echo voltage protection.
-
-Keep the robot still during MPU6050 calibration and raise the wheels for the first test. The robot starts driving after a three-second countdown without any serial commands. Use the **115200 baud** Serial Monitor to see range, yaw, and turn messages. Use a test course without black drop-off tiles. This sketch follows walls and has no floor-tile detection. For automatic front sonar recovery and left echo behavior, see [navigation faults](docs/operation.md#navigation-faults).
-
-## Victim detection and kit dispenser
-
-See the [victim vision guide](docs/victim-vision.md) for the 2026 target classes, Grove Vision AI V2 and OV5647 setup, dedicated LED, WS2812B status lighting and the dedicated red victim pixel, and the optional MG90 dispenser.
+3. In Library Manager, install **MPU6050_light** and **Adafruit TCS34725**. Accept any requested dependencies. The Arduino-Pico core supplies Wire and EEPROM. Install **Adafruit NeoPixel** for the maze navigation, tile-color, and final maze sketches. Install **Seeed Arduino SSCMA** for the final maze and camera test sketches. The motor test only needs the board core.
