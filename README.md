@@ -2,6 +2,10 @@
 
 [Download the student PDF](docs/MAZE-Grade-5.pdf?raw=true)
 
+**Competition day** [Teach the colors](#teach-the-floor-sensor) · [Start the run](#my-competition-checklist) · [Quick help](#what-if-i-get-stuck)
+
+In the PDF, print pages 7–9 for the practice table and competition. Page 6 is the wiring map.
+
 ## Meet your maze robot
 
 Can you help a robot find its way and drop the right number of rescue kits?
@@ -20,6 +24,18 @@ Can you help a robot find its way and drop the right number of rescue kits?
 - Find the power switch. Ask your helper to stay near it. The robot can start moving on its own.
 
 > Point to the part that spots a wall. Which part spots a sign?
+
+## Wiring diagram
+
+Ask an adult to unplug the battery and USB cable before changing wires. This picture shows USB power. If your Pico uses VSYS, have your helper check the [power guide](docs/wiring.md) first.
+
+[![Pico wiring map for the motors, camera, kit gate, lights, wall sensors, gyro and floor sensor](docs/pico-maze-wiring.png)](docs/pico-maze-wiring.png)
+
+**Follow a wire.** Find the MG90 kit gate on the left. Trace its blue line to **GP14 p19**. The code calls this spot **GP14**. On the Pico, it is **pin 19**.
+
+**Your turn.** Follow the two green lines from Grove Vision. Which pins do SDA and SCL reach?
+
+[Zoom in on the diagram](docs/pico-maze-wiring.svg) · [Print the wiring map on page 6](docs/MAZE-Grade-5.pdf?raw=true)
 
 ## Give the Pico a job
 
@@ -102,6 +118,83 @@ First try the kit gate on the stand. Then let your robot try a short maze with a
 - When the empty test works, switch off power. Ask your helper to load the kits. Try a short run on the floor.
 
 > The full maze program checks for signs only when the left wall is 12.5 cm away or closer.
+
+## Teach the floor sensor
+
+Practice table  /  Before the round
+
+### 1   Set up the real program
+
+- Use Full maze (04-final_maze.uf2). Page 2 shows how to load it. Leave the gate empty. Put the wheels on a stand. Keep the color sensor as far above each sample as it sits above the floor.
+- Open Arduino IDE. Pick the Pico port, then Tools > Serial Monitor. Set the speed to 115200. Type one letter in the box and press Enter.
+
+### 2   Start a color check
+
+- Keep the robot still. It checks its gyro each time it starts. Wait for the color prompt. If you see “Using saved tile thresholds”, send c during the three-second countdown. If you miss it, send c while the wheels are still up. Wait for the wheels to stop.
+
+### 3   Show one color at a time
+
+- w   Put white under the sensor. Send w. Wait for the reading.
+- b   Swap in blue. Send b. Wait for the reading.
+- k   Swap in black. Send k. Wait for the reading.
+- p   Send p. Look for “Calculated color thresholds”. If it fails, check for shadows, send r and repeat all three colors.
+
+### 4   Save and test
+
+- Put white back. Keep hands clear. Send s and look for “CALIBRATION SAVED TO PICO FLASH”. The wheels can start in three seconds. If you see “SAVE FAILED”, keep the robot on the stand and try s again.
+- After saving, switch off and unplug USB. Try a battery start on the stand. If the wheels run on their own, the Pico remembered your colors.
+
+> The Pico remembers the colors after power is off. Test again if the light or sensor height changes.
+
+## My competition checklist
+
+On the day  /  Read this before switching on
+
+### Pack before you leave
+
+- Bring the robot, charged battery, kits, three color samples, signs, this guide and a USB data cable. Bring a laptop for practice if allowed.
+- Before you travel, have an adult check power, wiring, camera training and gate travel. Practice using the power switch with the robot on its stand.
+
+### At the practice table
+
+- Test the signs and gate (page 4). Then load Full maze again. The camera test cannot drive the robot.
+- Check the colors (page 7). Look for MPU READY, COLOR SENSOR READY and VICTIM CAMERA READY. A robot can drive even if the camera fails.
+- Try a short run on battery power alone. Check one turn, a blue stop and a black retreat. Use a flat black sample. Test a sign with an empty gate.
+
+### At the start line
+
+- Ask the official when to switch on and what to do if you get stuck. Keep the robot off. Check the kit count. The code expects eight at each restart. Follow the event limit.
+- Place the robot on the white start tile facing the course. Check the camera faces left. Remove the USB cable. Wait for permission.
+- Switch on once. Move your hands away. Keep the robot still. Without USB it can wait about eight seconds before checking the sensors. Purple means wait. After the checks and a three-second countdown, it drives by itself.
+- Watch from outside the maze. At the finish, ask the official before you switch off. The robot does not know when the round ends.
+
+> There is no separate Go button in this program. Green can also show at power-up. Keep clear as soon as you switch on.
+
+## What if I get stuck?
+
+Quick help  /  Keep this page beside the course
+
+### What should I see?
+
+- Blue tile: wait about five seconds. Black tile: the robot should back away. Purple during a turn is normal.
+- Five red flashes on the first light mean a sign was found. Watch the gate after the flashes. PHI gets two kits, PSI gets one and OMEGA gets none.
+
+### The robot stays still
+
+- During a round, ask the official before touching it. At the practice table, check the switch and battery. Make sure Full maze is loaded.
+- If the robot asks for colors, it needs Serial Monitor. Use page 7. If the lights stay red or you see MPU NOT READY or COLOR SENSOR FAILED, turn it off and ask for help.
+
+### The camera or gate misses a sign
+
+- At practice, face the camera toward one clear sign on the left. The left sensor should read about 10 cm. Keep a wall in front about 30 cm away. Show a blank wall between signs.
+- If the gate sticks, cut power when safe. Never push it with your fingers. Use page 4 at the practice table. If you see VICTIM CAMERA UNAVAILABLE, the gate will not work in Full maze. Load Full maze again after testing.
+
+### Stop or restart
+
+- When allowed, switch off before lifting the robot. Count the kits still inside. A restart resets the count to eight even if the gate is empty.
+- Restart only with permission. Put the robot where the official says, then repeat the start steps on page 8.
+
+> If you see smoke or smell burning, step away and alert an official right away. Leave battery and wiring repairs to an adult.
 
 ## For grown-ups and teachers
 
