@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1250" viewBox="0 0 1600 1250" role="img" aria-labelledby="diagram-title diagram-desc">
 <title id="diagram-title">Raspberry Pi Final maze wiring  /  Stage 4</title>
-<desc id="diagram-desc">All Pico signal pins and module connections. The robot PCB 5 V rail is the shared power source. The WS2812B takes PCB 5 V and Pico GP15 connects directly to DIN. Ground is shared. Dedicated divider protection is shown for each five-volt ultrasonic echo.</desc>
+<desc id="diagram-desc">Pico power enters VSYS on physical pin 39. All Pico signal pins and module connections. The robot PCB 5 V rail is the shared power source. The WS2812B takes PCB 5 V and Pico GP15 connects directly to DIN. Ground is shared. Dedicated divider protection is shown for each five-volt ultrasonic echo.</desc>
 <style>
 text{font-family:Arial,Helvetica,sans-serif;fill:#112537}
 .title{font-size:43px;font-weight:700}.subtitle{font-size:19px;fill:#465c70}
@@ -89,7 +89,7 @@ text{font-family:Arial,Helvetica,sans-serif;fill:#112537}
 <text x="1088" y="709" class="small" >Junction → 10 kΩ → common GND</text>
 <text x="1088" y="741" class="small" >Use GP17 for front and GP21 for left.</text>
 <text x="1088" y="763" class="small" >A 5 V ECHO becomes about 2.5 V at the junction.</text>
-<text x="798" y="344" class="green" text-anchor="middle">Signal map</text>
+<rect x="700" y="259" width="201" height="59" rx="9" fill="#fff1dc" stroke="#b44321"/><text x="800" y="282" class="pin" text-anchor="middle">POWER IN</text><text x="800" y="305" class="pin" text-anchor="middle">5 V → VSYS pin 39</text><text x="798" y="344" class="green" text-anchor="middle">Signal map</text>
 <text x="798" y="371" class="small" text-anchor="middle">Connect by the printed labels</text>
 <text x="798" y="392" class="small" text-anchor="middle">on each breakout or driver.</text>
 <text x="798" y="631" class="green" text-anchor="middle">Separate I²C pairs</text>
@@ -103,10 +103,10 @@ text{font-family:Arial,Helvetica,sans-serif;fill:#112537}
 <text x="1071" y="913" class="small" >Direct 5 V power. GP15 supplies data only.</text>
 <rect x="46" y="936" width="1508" height="47" rx="7" fill="#fff" stroke="#c6d4e0" stroke-width="1.5"/>
 <rect x="57" y="946" width="5" height="27" rx="2" fill="#b44321" stroke="none" stroke-width="1.5"/>
-<text x="75" y="965" class="pin" >PCB 5 V → USB power</text>
+<text x="75" y="965" class="pin" >PCB regulated 5 V</text>
 <text x="429" y="965" class="body" >→</text>
-<text x="472" y="965" class="body" >Pico USB and Grove Vision AI V2 USB-C</text>
-<text x="1071" y="965" class="small" >Grove powers the OV5647 through CSI.</text>
+<text x="472" y="965" class="body" >Pico VSYS (pin 39)   •   Grove Vision AI V2 via USB-C</text>
+<text x="1071" y="965" class="small" >Pin 40 is VBUS. Keep it separate from pin 39.</text>
 <rect x="46" y="988" width="1508" height="47" rx="7" fill="#fff" stroke="#c6d4e0" stroke-width="1.5"/>
 <rect x="57" y="998" width="5" height="27" rx="2" fill="#b44321" stroke="none" stroke-width="1.5"/>
 <text x="75" y="1017" class="pin" >PCB 5 V → sensor branch</text>
