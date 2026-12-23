@@ -76,8 +76,9 @@ The robot PCB's regulated 5 V rail is the shared source for the build. Feed 5 V 
 ```mermaid
 flowchart TD
     PCB["Robot PCB regulated 5 V rail"]
-    PCB -->|"Regulated 5 V to VSYS, pin 39"| Pico["Raspberry Pi Pico"]
-    PCB -->|"5 V USB-C power"| Grove["Grove Vision AI V2"]
+    PCB -->|"Regulated 5 V"| Joint["Shared connection at Pico VSYS, pin 39"]
+    Joint --> Pico["Raspberry Pi Pico"]
+    Joint -->|"5 V wire"| Grove["Grove Vision AI V2"]
     Grove -->|"CSI ribbon"| Cam["OV5647"]
     PCB -->|"5 V pad"| Strip["WS2812B"]
     PCB -->|"5 V VCC if rated"| Ultra["Front and left ultrasonic sensors"]
@@ -90,7 +91,7 @@ flowchart TD
     PCB ---|"PCB GND"| Ground["Common ground to Pico, Grove, strip, servo, driver and sensors"]
 ```
 
-- **Pico and Grove.** The robot PCB feeds regulated 5 V to Pico VSYS (physical pin 39). Keep VBUS (pin 40) separate. Disconnect the battery supply before using Pico USB unless the power inputs are properly isolated as shown in the Pico datasheet. With the Grove powered by USB-C, connect SDA, SCL and GND on the Grove connector and leave its VCC wire open. Fit the OV5647 ribbon with power off. [Pico datasheet](https://pip-assets.raspberrypi.com/categories/610-raspberry-pi-pico/documents/RP-008307-DS-2-pico-datasheet.pdf) · [Grove setup](https://wiki.seeedstudio.com/grove_vision_ai_v2/) · [Camera and ribbon orientation](https://wiki.seeedstudio.com/Grove-vision-ai-v2-camera-supported/)
+- **Pico and Grove.** The robot PCB feeds regulated 5 V to Pico VSYS (physical pin 39). Keep VBUS (pin 40) separate. Disconnect the battery supply before using Pico USB unless the power inputs are properly isolated as shown in the Pico datasheet. The Grove Vision 5 V wire shares the connection at VSYS pin 39. Both devices use the PCB supply. VSYS itself does not regulate the voltage to 5 V. Grove GND returns to common ground. Leave Grove USB-C unplugged while wired this way. Fit the OV5647 ribbon with power off. [Pico datasheet](https://pip-assets.raspberrypi.com/categories/610-raspberry-pi-pico/documents/RP-008307-DS-2-pico-datasheet.pdf) · [Grove setup](https://wiki.seeedstudio.com/grove_vision_ai_v2/) · [Camera and ribbon orientation](https://wiki.seeedstudio.com/Grove-vision-ai-v2-camera-supported/)
 - **Power distribution.** Size the PCB regulator for the combined loads, including motor and servo startup and stall current. Return motor and servo ground wires to the PCB power ground so their current does not flow through the Pico or sensor ground wiring.
 - **I²C wiring.** Keep the three SDA/SCL pairs separate. The firmware switches `Wire1` between GP6/GP7 for the MPU6050 (`0x68` or `0x69`) and GP10/GP11 for the TCS34725 (`0x29`). Grove Vision (`0x62`) uses `Wire` on GP8/GP9. Each pair needs pull-ups to 3.3 V on the Pico side and a shared ground. Power each breakout through an input rated for the supplied voltage.
 - **MG90 servo.** Connect signal to GP14, ground to PCB ground, and power to PCB 5 V if that voltage is in your servo's operating range. Check the connector pinout and 3.3 V control-signal compatibility for your exact unit. [TowerPro MG90S reference](https://towerpro.com.tw/product/mg90s-3/)

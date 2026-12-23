@@ -27,7 +27,7 @@ Can you help a robot find its way and drop the right number of rescue kits?
 
 ## Wiring diagram
 
-Ask an adult to unplug the battery and USB cable before changing wires. Our robot powers the Pico through **VSYS (pin 39)**. Find the orange box on the map. The board sends regulated 5 V to this pin. Pin 40 is VBUS. Keep these pins separate. Ask your helper to check the [power guide](docs/wiring.md) before plugging in USB.
+Ask an adult to unplug the battery and USB cable before changing wires. The Pico and Grove Vision share power at **VSYS (pin 39)**. The robot board sends 5 V to pin 39. The Grove 5 V wire connects to that same pin. Its GND wire goes to common ground. Leave the Grove USB-C port empty during a run. Pin 40 is VBUS. Keep these pins separate. Ask your helper to check the [power guide](docs/wiring.md) before plugging in USB.
 
 [![Pico wiring map for the motors, camera, kit gate, lights, wall sensors, gyro and floor sensor](docs/pico-maze-wiring.png)](docs/pico-maze-wiring.png)
 
