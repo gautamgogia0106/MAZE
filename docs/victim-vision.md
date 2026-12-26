@@ -27,10 +27,12 @@ Install **Adafruit NeoPixel** in Arduino IDE. Set `STRIP_PIXEL_COUNT` to the num
 
 | Robot state | Pixel 0 (first after DIN) | Pixels 1 onward |
 | --- | --- | --- |
-| Power-up, startup with saved calibration, and normal navigation | Off | Green |
-| MPU6050 startup calibration and three-second startup countdown | Off | Purple |
+| Normal navigation | Off | Green |
+| Power-up, MPU6050 calibration and three-second startup countdown | Off | Purple |
 | Gyro turn and settling period | Off | Purple |
-| First-time or requested color calibration, including the start countdown after saving | Off | Purple |
+| Color calibration | Off | Purple, briefly white when saved |
+| Black tile detected | Off | Red before and during retreat |
+| Sensor or navigation recovery | Off | Yellow |
 | Blue tile stop | Off | Solid blue for five seconds, then green |
 | Confirmed victim | Red, 500 ms on and 500 ms off for five cycles | Off until the robot finishes the victim action, then green |
 

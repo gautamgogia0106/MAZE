@@ -52,6 +52,7 @@ unsigned long lastVisionPoll = 0;
 // ==========================================
 
 enum TileType {
+  INVALID_TILE,
   WHITE_TILE,
   BLACK_TILE,
   BLUE_TILE
@@ -92,17 +93,15 @@ void captureColorProfile(const char *name, ColorProfile &profile);
 
 // ==========================================
 // I2C PINS
-// MPU6050: Wire1 (I2C1), SDA GP6 / SCL GP7.
-// Grove Vision: Wire (I2C0), SDA GP8 / SCL GP9.
-// These are GPIO numbers: GP6/GP7 are physical header pins 9/10.
+// MPU6050 + TCS34725
 // ==========================================
 
-#define MPU_SDA 6
-#define MPU_SCL 7
+constexpr int GROVE_SDA = 8;
+constexpr int GROVE_SCL = 9;
+constexpr int MPU_SDA = 6;
+constexpr int MPU_SCL = 7;
 constexpr int TCS_SDA = 10;
 constexpr int TCS_SCL = 11;
-#define GROVE_SDA 8
-#define GROVE_SCL 9
 
 // ==========================================
 // ULTRASONIC PINS
@@ -114,9 +113,14 @@ constexpr int TCS_SCL = 11;
 #define LEFT_TRIG 20
 #define LEFT_ECHO 21
 
+#ifndef LED_BUILTIN
+#define LED_BUILTIN 25
+#endif
+
 // ==========================================
 // SENSOR OBJECTS
 // ==========================================
+
 
 MPU6050 mpu(Wire1);
 
@@ -134,10 +138,28 @@ void selectMazeI2C1(int sda, int scl) {
   Wire1.setClock(100000);
 }
 
-void readMazeColor(uint16_t *r, uint16_t *g, uint16_t *b, uint16_t *c) {
+// Read status and all four channels in one checked, auto-incrementing
+// transaction. getRawData() does not report missing or partial transfers.
+bool readMazeColor(uint16_t *r, uint16_t *g, uint16_t *b, uint16_t *c) {
+  static unsigned long lastSample = 0;
+  while (millis() - lastSample < 52UL) delay(1);
+  lastSample = millis();
+  uint8_t data[9] = {};
   selectMazeI2C1(TCS_SDA, TCS_SCL);
-  tcs.getRawData(r, g, b, c);
+  Wire1.beginTransmission(TCS34725_ADDRESS);
+  Wire1.write(TCS34725_COMMAND_BIT | 0x20 | TCS34725_STATUS);
+  bool ok = Wire1.endTransmission(false) == 0 &&
+            Wire1.requestFrom(TCS34725_ADDRESS, sizeof(data)) == sizeof(data);
+  if (ok) {
+    for (auto &value : data) value = Wire1.read();
+  }
   selectMazeI2C1(MPU_SDA, MPU_SCL);
+  if (!ok || !(data[0] & TCS34725_STATUS_AVALID)) return false;
+  *c = data[1] | (data[2] << 8);
+  *r = data[3] | (data[4] << 8);
+  *g = data[5] | (data[6] << 8);
+  *b = data[7] | (data[8] << 8);
+  return *c > 0 && *c < 0xffff && *b <= *c;
 }
 
 // ==========================================
@@ -318,14 +340,8 @@ int blueCount = 0;
 int blackCount = 0;
 
 bool blueHandled = false;
-bool blackLock = false;
-
+int blueClearCount = 0;
 int blackWhiteCount = 0;
-
-bool blackForwardClearEnabled = false;
-unsigned long blackForwardStart = 0;
-
-const unsigned long BLACK_REARM_FORWARD_MS = 500;
 
 // ==========================================
 // BLACK TILE ESCAPE SETTINGS
@@ -339,7 +355,29 @@ const unsigned long BLACK_REVERSE_MAX = 1200;
 // Same motor polarity as the movement test
 // ==========================================
 
+// Latch requests here; only the top-level loop starts the calibration menu.
+// This lets nested moves unwind instead of resuming an old turn after saving.
+bool calibrationPending = false;
+bool calibrationActive = false;
+
+bool pollCalibration() {
+  if (calibrationActive) return false;  // The menu owns the serial input.
+  if (calibrationPending) return true;
+  while (Serial.available()) {
+    int key = Serial.read();
+    if (key == 'c' || key == 'C') {
+      calibrationPending = true;
+      stopMotors();
+      Serial.println("CALIBRATION REQUESTED - STOPPED. Wait for the color menu.");
+      return true;
+    }
+  }
+  return false;
+}
+
 void setMotors(int leftSpeed, int rightSpeed) {
+  // A stop command never polls, so pollCalibration can safely call stopMotors.
+  if ((leftSpeed || rightSpeed) && pollCalibration()) return;
   leftSpeed = constrain(leftSpeed, -255, 255);
   rightSpeed = constrain(rightSpeed, -255, 255);
 
@@ -422,12 +460,22 @@ constexpr float NO_ECHO = -1.0f;
 constexpr unsigned long SONAR_RETRY_DELAY_MS = 35;
 bool frontSonarWaiting = false;
 
+void setStatusColor(uint8_t red, uint8_t green, uint8_t blue) {
+  // Keep pixel 0 reserved for the victim signal.
+  statusStrip.clear();
+  statusStrip.fill(statusStrip.Color(red, green, blue), 1);
+  statusStrip.show();
+}
+
 void showNavigationRecovery() {
-  setStatusColor(255, 96, 0);
+  setStatusColor(255, 255, 0);
+  pinMode(LED_BUILTIN, OUTPUT);
+  digitalWrite(LED_BUILTIN, HIGH);
 }
 
 void clearNavigationRecovery() {
   setStatusColor(0, 255, 0);
+  digitalWrite(LED_BUILTIN, LOW);
 }
 
 float readDistance(int trig, int echo) {
@@ -515,12 +563,6 @@ void startStraightHeading() {
 // ==========================================
 
 
-void setStatusColor(uint8_t red, uint8_t green, uint8_t blue) {
-  statusStrip.clear();
-  statusStrip.fill(statusStrip.Color(red, green, blue), 1);
-  statusStrip.show();
-}
-
 void setVictimPixel(bool lit) {
   statusStrip.setPixelColor(0, lit ? statusStrip.Color(255, 0, 0) : 0);
   statusStrip.show();
@@ -574,6 +616,8 @@ void dispenseVictimKits(int victimClass) {
   const int kitsByClass[] = {2, 1, 0};
   int count = min(kitsByClass[victimClass], kitsRemaining);
   for (int i = 0; i < count; i++) {
+    // Finish a started sweep, but never begin another with calibration pending.
+    if (pollCalibration()) return;
     kitGate.write(KIT_RELEASE_ANGLE);
     delay(KIT_SERVO_SETTLE_MS);
     updateMPU();
@@ -581,7 +625,17 @@ void dispenseVictimKits(int victimClass) {
     delay(KIT_SERVO_SETTLE_MS);
     updateMPU();
     kitsRemaining--;
+    if (pollCalibration()) return;
   }
+}
+
+bool waitForVictimBlink(unsigned long duration) {
+  unsigned long start = millis();
+  while (millis() - start < duration) {
+    if (pollCalibration()) return false;
+    delay(1);
+  }
+  return true;
 }
 
 void signalVictim(int victimClass) {
@@ -594,16 +648,18 @@ void signalVictim(int victimClass) {
   setStatusColor(0, 0, 0);
   for (int i = 0; i < VICTIM_BLINK_COUNT; i++) {
     setVictimPixel(true);
-    delay(VICTIM_HALF_BLINK_MS);
+    bool completed = waitForVictimBlink(VICTIM_HALF_BLINK_MS);
     setVictimPixel(false);
+    if (!completed) return;
     unsigned long offStarted = millis();
     updateMPU();
     unsigned long elapsed = millis() - offStarted;
     if (elapsed < VICTIM_HALF_BLINK_MS) {
-      delay(VICTIM_HALF_BLINK_MS - elapsed);
+      if (!waitForVictimBlink(VICTIM_HALF_BLINK_MS - elapsed)) return;
     }
   }
   dispenseVictimKits(victimClass);
+  if (pollCalibration()) return;
   startStraightHeading();
   setStatusColor(0, 255, 0);
 }
@@ -623,7 +679,9 @@ bool checkVictim(float leftDistance) {
   // The SSCMA call can block until its timeout. Leave PWM off while it runs.
   stopMotors();
   delay(CHASSIS_SETTLE_MS);
+  if (pollCalibration()) return true;
   int victimClass = readVictimClass();
+  if (pollCalibration()) return true;
   lastVisionPoll = millis();
 
   if (victimSignalLatched) {
@@ -648,6 +706,7 @@ bool checkVictim(float leftDistance) {
     return false;
   }
 
+  if (pollCalibration()) return true;
   victimSignalLatched = true;
   signalVictim(victimClass);
   lastVisionPoll = millis();
@@ -693,6 +752,7 @@ void forwardMPU(int driveSpeed) {
 // ==========================================
 
 bool gyroTurn(float cutoffDegrees, bool leftTurn) {
+  if (pollCalibration()) return false;
   setStatusColor(160, 0, 255);
   updateMPU();
 
@@ -715,6 +775,7 @@ bool gyroTurn(float cutoffDegrees, bool leftTurn) {
   bool completed = false;
 
   while (millis() - startTime < 4000) {
+    if (pollCalibration()) return false;
     updateMPU();
 
     float turned =
@@ -740,7 +801,8 @@ bool gyroTurn(float cutoffDegrees, bool leftTurn) {
   startStraightHeading();
   Serial.print("SETTLED TURN DEGREES: ");
   Serial.println(direction * (mpu.getAngleZ() - startAngle));
-  setStatusColor(0, 255, 0);
+  if (frontSonarWaiting) showNavigationRecovery();
+  else clearNavigationRecovery();
 
   if (!completed) {
     Serial.println("TURN TIMEOUT");
@@ -761,10 +823,41 @@ bool turnRight() {
 // COLOR SENSOR READING
 // ==========================================
 
+bool beginColorSensor() {
+  selectMazeI2C1(TCS_SDA, TCS_SCL);
+  bool ready = tcs.begin(TCS34725_ADDRESS, &Wire1);
+  selectMazeI2C1(MPU_SDA, MPU_SCL);
+  return ready;
+}
+
+// No drive commands while recovering. Require three fresh valid frames.
+// Callers discard the interrupted decision and check the floor again.
+void recoverColorSensor() {
+  stopMotors();
+  showNavigationRecovery();
+  blueCount = blackCount = blueClearCount = blackWhiteCount = 0;
+  Serial.println("COLOR SENSOR FAULT - STOPPED; RETRYING");
+  int good = 0;
+  while (good < 3) {
+    pollCalibration();  // Queue c, but require valid samples before calibration.
+    updateMPU();
+    if (!good) {
+      delay(250);
+      if (!beginColorSensor()) continue;
+    }
+    uint16_t r, g, b, c;
+    good = readMazeColor(&r, &g, &b, &c) ? good + 1 : 0;
+  }
+  Serial.println("COLOR SENSOR RECOVERED");
+  if (!frontSonarWaiting) clearNavigationRecovery();
+}
+
 TileType readTile() {
   uint16_t r, g, b, c;
-
-  readMazeColor(&r, &g, &b, &c);
+  if (!readMazeColor(&r, &g, &b, &c)) {
+    recoverColorSensor();
+    return INVALID_TILE;
+  }
 
   float bluePercent = 0;
 
@@ -819,8 +912,8 @@ TileType readTile() {
 
 // ==========================================
 // BLUE TILE ACTION
-// STOP 5 SEC WITH SOLID BLUE STATUS PIXELS
-// FORWARD 1.5 SEC
+// STOP 5 SEC + BLINK LED
+// Resume through the main floor and wall checks.
 // ==========================================
 
 void handleBlueTile() {
@@ -828,42 +921,21 @@ void handleBlueTile() {
 
   Serial.println("BLUE TILE DETECTED");
   Serial.println("WAITING 5 SECONDS");
-
   setStatusColor(0, 0, 255);
+
   unsigned long startTime = millis();
 
   while (millis() - startTime < 5000UL) {
+    if (pollCalibration()) return;
+    digitalWrite(LED_BUILTIN, ((millis() - startTime) / 250UL) % 2 == 0);
     updateMPU();
-    delay(5);
+    delay(1);
   }
-
-  setStatusColor(0, 255, 0);
-
+  digitalWrite(LED_BUILTIN, LOW);
+  if (frontSonarWaiting) showNavigationRecovery();
+  else clearNavigationRecovery();
   startStraightHeading();
-
-  Serial.println("FORWARD 1500 MS");
-
-  unsigned long moveStart = millis();
-
-  while (millis() - moveStart < 1500) {
-    updateMPU();
-
-    float front = readFront();
-
-    if (front == NO_ECHO) {
-      return;
-    }
-    if (front < frontStop) {
-      stopMotors();
-      Serial.println("BLUE EXIT FRONT BLOCKED");
-      break;
-    }
-
-    forwardMPU(maneuverSpeed);
-    delay(5);
-  }
-
-  stopMotors();
+  // Return stopped. Normal navigation checks the floor and sonar before driving.
 
   previousWallError = 0;
   previousHeadingError = 0;
@@ -889,10 +961,12 @@ float blackTurnRemaining() {
 
 void finishBlackUTurn() {
   while (blackTurnsCompleted < 2) {
+    if (pollCalibration()) return;
     delay(200);
     updateMPU();
     blackTurnGoal = mpu.getAngleZ() - LEFT_GYRO_SIGN * BLACK_TILE_TURN_ANGLE;
     if (!turnRight()) {
+      if (pollCalibration()) return;
       float remaining = blackTurnRemaining();
       // Resume the uncompleted portion of this turn once, not a new full turn.
       if (remaining > 2.0f && !gyroTurn(remaining, false)) {
@@ -907,8 +981,7 @@ void finishBlackUTurn() {
 
   stopMotors();
   startStraightHeading();
-  blackForwardClearEnabled = true;
-  blackForwardStart = 0;
+  // Retreat already confirmed white. Check for another black tile immediately.
   if (!frontSonarWaiting) {
     clearNavigationRecovery();
   }
@@ -945,10 +1018,8 @@ void handleBlackTile() {
 
   Serial.println("BLACK TILE DETECTED");
 
-  blackLock = true;
+  setStatusColor(255, 0, 0);
   blackTurnsCompleted = 0;
-  blackForwardClearEnabled = false;
-  blackForwardStart = 0;
   blackWhiteCount = 0;
 
   delay(150);
@@ -964,9 +1035,15 @@ void handleBlackTile() {
   ) {
     updateMPU();
 
+    if (pollCalibration()) return;
     backward();
 
     TileType tile = readTile();
+    if (tile == INVALID_TILE) {
+      // A fault interrupts the retreat. Never restart a blind reverse.
+      // Wait stopped for confirmed white, just as at the retreat limit.
+      break;
+    }
 
     if (tile == WHITE_TILE) {
       reverseClearCount++;
@@ -1000,72 +1077,41 @@ void handleBlackTile() {
 
 bool checkColor() {
   TileType tile = readTile();
+  if (pollCalibration()) return true;
+  if (tile == INVALID_TILE) return true;
 
-  // BLACK LOCK MANAGEMENT
-  if (blackLock) {
-    if (
-      blackForwardClearEnabled &&
-      blackForwardStart != 0 &&
-      millis() - blackForwardStart >=
-        BLACK_REARM_FORWARD_MS &&
-      tile == WHITE_TILE
-    ) {
-      blackWhiteCount++;
-
-      if (
-        blackWhiteCount >= BLACK_CLEAR_CONFIRM
-      ) {
-        blackLock = false;
-        blackForwardClearEnabled = false;
-        blackForwardStart = 0;
-        blackWhiteCount = 0;
-
-        Serial.println("BLACK TILE CLEARED");
-        Serial.println("BLACK DETECTION REARMED");
-      }
+  if (tile == BLACK_TILE) {
+    stopMotors();
+    setStatusColor(255, 0, 0);
+    blueCount = blueClearCount = 0;
+    if (++blackCount >= COLOR_CONFIRM_COUNT) {
+      blackCount = 0;
+      blueHandled = false;
+      handleBlackTile();
     }
-    else {
-      blackWhiteCount = 0;
-    }
+    return true;
   }
 
-  // BLUE TILE
+  if (blackCount) {
+    if (frontSonarWaiting) showNavigationRecovery();
+    else clearNavigationRecovery();
+  }
+  blackCount = 0;
   if (tile == BLUE_TILE) {
-    blueCount++;
-    blackCount = 0;
-
-    if (
-      blueCount >= COLOR_CONFIRM_COUNT &&
-      !blueHandled
-    ) {
+    blueClearCount = 0;
+    if (!blueHandled && ++blueCount >= COLOR_CONFIRM_COUNT) {
       blueHandled = true;
+      blueCount = 0;
       handleBlueTile();
       return true;
     }
-  }
-
-  // BLACK TILE
-  else if (tile == BLACK_TILE) {
-    blackCount++;
+  } else {
     blueCount = 0;
-    blueHandled = false;
-
-    if (
-      blackCount >= COLOR_CONFIRM_COUNT &&
-      !blackLock
-    ) {
-      handleBlackTile();
-      return true;
+    if (blueHandled && ++blueClearCount >= 3) {
+      blueHandled = false;
+      blueClearCount = 0;
     }
   }
-
-  // WHITE TILE
-  else {
-    blueCount = 0;
-    blackCount = 0;
-    blueHandled = false;
-  }
-
   return false;
 }
 
@@ -1111,21 +1157,7 @@ void followLeftWall(float leftDist, int driveSpeed) {
   setMotors(leftSpeed, rightSpeed);
 }
 
-// ==========================================
-// TRACK FORWARD MOTION FOR BLACK REARM
-// ==========================================
 
-void recordForwardMotion() {
-  if (
-    blackLock &&
-    blackForwardClearEnabled &&
-    blackForwardStart == 0
-  ) {
-    blackForwardStart = millis();
-  }
-}
-
-// ==========================================
 // TIMED FORWARD MOVEMENT
 // ==========================================
 
@@ -1133,6 +1165,7 @@ bool moveForward(unsigned long duration) {
   unsigned long startTime = millis();
 
   while (millis() - startTime < duration) {
+    if (pollCalibration()) return false;
     updateMPU();
 
     if (checkColor()) {
@@ -1148,7 +1181,6 @@ bool moveForward(unsigned long duration) {
     }
 
     forwardMPU(maneuverSpeed);
-    recordForwardMotion();
 
     delay(5);
   }
@@ -1171,6 +1203,7 @@ void findLeftWall() {
   int wallConfirmations = 0;
 
   while (millis() - startTime < searchTimeout) {
+    if (pollCalibration()) return;
     updateMPU();
 
     if (checkColor()) {
@@ -1201,7 +1234,6 @@ void findLeftWall() {
     }
 
     forwardMPU(maneuverSpeed);
-    recordForwardMotion();
   }
 
   stopMotors();
@@ -1272,9 +1304,9 @@ void captureColorProfile(
   for (int i = 0; i < samples; i++) {
     uint16_t r, g, b, c;
 
-    readMazeColor(&r, &g, &b, &c);
-
-    if (c == 0 || 100.0f * b / c > 100.0f) {
+    if (!readMazeColor(&r, &g, &b, &c)) {
+      recoverColorSensor();
+      setStatusColor(160, 0, 255);
       Serial.println(
         "Invalid color reading. Check sensor position and capture this color again."
       );
@@ -1410,6 +1442,12 @@ void printColorThresholds(
 
 void runColorCalibration() {
   stopMotors();
+  calibrationActive = true;
+  calibrationPending = false;
+  blackRetreatWaiting = blackTurnWaiting = false;
+  blackTurnsCompleted = 0;
+  frontSonarWaiting = false;
+  digitalWrite(LED_BUILTIN, LOW);
   setStatusColor(160, 0, 255);
 
   whiteProfile = {};
@@ -1475,7 +1513,10 @@ void runColorCalibration() {
       continue;
     }
 
-    if (command == 'w') {
+    if (command == 'c') {
+      Serial.println("Already stopped. Send w, b, k, then p to preview and s to save.");
+    }
+    else if (command == 'w') {
       captureColorProfile("WHITE", whiteProfile);
     }
 
@@ -1562,11 +1603,17 @@ void runColorCalibration() {
         "Place robot on the WHITE starting tile. Starting in 3 seconds..."
       );
 
+      setStatusColor(255, 255, 255);
       unsigned long countdownStart = millis();
 
+      bool savedFlash = true;
       while (
         millis() - countdownStart < 3000UL
       ) {
+        if (savedFlash && millis() - countdownStart >= 500UL) {
+          savedFlash = false;
+          setStatusColor(160, 0, 255);
+        }
         updateMPU();
         delay(5);
       }
@@ -1585,10 +1632,12 @@ void runColorCalibration() {
   blackCount = 0;
   blueHandled = false;
 
-  blackLock = false;
+  blueClearCount = 0;
   blackWhiteCount = 0;
-  blackForwardClearEnabled = false;
-  blackForwardStart = 0;
+  calibrationActive = false;
+  postTurnFrontCheck = true;  // Recheck clearance after the robot was moved.
+  lastTurnTime = millis();
+  ignoreLeftUntil = lastTurnTime;
 
   startStraightHeading();
   stopMotors();
@@ -1600,8 +1649,7 @@ void runColorCalibration() {
 }
 
 // ==========================================
-// MPU STARTUP DIAGNOSTICS
-// Uses the Earle F. Philhower Arduino-Pico core.
+// SETUP
 // ==========================================
 
 void printMazeI2CStatus(byte status) {
@@ -1618,7 +1666,7 @@ void printMazeI2CStatus(byte status) {
 bool beginMazeMPU() {
   stopMotors();
 
-  // Restart only the MPU bus; do not disturb the Grove camera bus.
+  // Restart only the MPU bus; do not disturb the color sensor/camera bus.
   selectMazeI2C1(MPU_SDA, MPU_SCL);
   delay(500);
 
@@ -1653,10 +1701,6 @@ bool beginMazeMPU() {
   return false;
 }
 
-// ==========================================
-// SETUP
-// ==========================================
-
 void setup() {
   // MOTOR SETUP
   pinMode(L1, OUTPUT);
@@ -1668,7 +1712,7 @@ void setup() {
 
   statusStrip.begin();
   statusStrip.setBrightness(STRIP_BRIGHTNESS);
-  setStatusColor(0, 255, 0);
+  setStatusColor(160, 0, 255);
 
   // USB SERIAL
   Serial.begin(115200);
@@ -1683,6 +1727,10 @@ void setup() {
   // EEPROM
   EEPROM.begin(EEPROM_BYTES);
   bool needsColorCalibration = !loadColorCalibration();
+
+  // LED
+  pinMode(LED_BUILTIN, OUTPUT);
+  digitalWrite(LED_BUILTIN, LOW);
 
   // ULTRASONIC
   pinMode(FRONT_TRIG, OUTPUT);
@@ -1705,7 +1753,7 @@ void setup() {
 
   while (!beginMazeMPU()) {
     stopMotors();
-    setStatusColor(255, 0, 0);
+    setStatusColor(255, 255, 0);
     Serial.println("MPU NOT READY - retrying in 2 seconds.");
     Serial.println("Check MPU power/GND/SDA GP6/SCL GP7. Motors remain stopped.");
     delay(2000);
@@ -1721,23 +1769,14 @@ void setup() {
   Serial.println("MPU READY");
 
   // TCS34725
-  selectMazeI2C1(TCS_SDA, TCS_SCL);
-  const bool colorReady = tcs.begin(TCS34725_ADDRESS, &Wire1);
-  selectMazeI2C1(MPU_SDA, MPU_SCL);
-  if (!colorReady) {
-    stopMotors();
-
-    while (true) {
-      Serial.println(
-        "COLOR SENSOR FAILED - CHECK TCS34725 WIRING ON GP10/GP11 AND RESET."
-      );
-      delay(1000);
-    }
+  if (!beginColorSensor()) {
+    recoverColorSensor();
   }
 
   Serial.println("COLOR SENSOR READY");
   beginVictimVision();
 
+  if (calibrationPending) needsColorCalibration = true;
   if (!needsColorCalibration) {
     setStatusColor(160, 0, 255);
     Serial.println("Using saved tile thresholds. Starting in 3 seconds; send c to recalibrate.");
@@ -1773,18 +1812,11 @@ void setup() {
 // ==========================================
 
 void loop() {
-  if (serviceBlackRecovery()) {
+  if (pollCalibration()) {
+    runColorCalibration();
     return;
   }
-
-  if (Serial.available()) {
-    char command = (char)Serial.read();
-
-    if (command == 'c' || command == 'C') {
-      runColorCalibration();
-      return;
-    }
-  }
+  if (serviceBlackRecovery()) return;
 
   updateMPU();
 
@@ -1823,9 +1855,7 @@ void loop() {
   Serial.print(" | YAW: ");
   Serial.println(mpu.getAngleZ());
 
-  if (checkVictim(leftDist)) {
-    return;
-  }
+  if (checkVictim(leftDist)) return;
 
   // FRONT BLOCKED
   if (frontBlocked) {
@@ -1885,11 +1915,9 @@ void loop() {
   // LEFT WALL FOLLOWING
   if (leftDist != NO_ECHO && leftDist <= leftOpening) {
     followLeftWall(leftDist, driveSpeed);
-    recordForwardMotion();
   }
   else {
     forwardMPU(driveSpeed);
-    recordForwardMotion();
   }
 
   delay(25);

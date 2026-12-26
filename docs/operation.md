@@ -1,4 +1,4 @@
-﻿# Calibration and operation
+# Calibration and operation
 
 Before startup, check both driver channels and the front and left ECHO dividers against the [Stage 4 wiring diagram](pico-maze-wiring.svg) and [pin table](wiring.md#signal-connections-for-stage-4).
 
@@ -25,18 +25,24 @@ If valid tile thresholds are saved, the robot skips color calibration and starts
 
 The five thresholds are stored in Pico flash and reused after power cycles. Recalibrate if the floor material, lighting, or sensor mounting changes. The serial `c` command can be delayed during a maneuver.
 
+### Recalibrate during a run
+
+In Stage 3 or 4, send `c` or `C` in Serial Monitor at 115200 baud. Wait for `COLOR CALIBRATION - ROBOT STOPPED`. The old maneuver is canceled. A camera request may take time to return. If a kit sweep has started, the gate closes and any remaining drops are canceled. Check the actual kits. The software count is preserved. A color sensor fault queues the request until three valid samples return.
+
+Capture white (`w`), blue (`b`) and black (`k`). Preview with `p` or clear samples with `r`. Put the robot on white facing the path, then send `s`. A white flash confirms the save. The robot starts after three seconds.
+
 ## Navigation and tile behavior
 
 - **Normal driving** follows the left wall at a nominal 10 cm using proportional and derivative wall correction with gyro heading correction. Two valid left readings above 30 cm confirm an opening. With a clear front, the robot advances for up to `LEFT_OPENING_ALIGN_MS` (750 ms by default) to line up the chassis before pivoting. The advance stops if the front becomes blocked or unknown.
 - **Blocked front** stops the motors as soon as the front reads below 8 cm, before checking the left side. A confirmed left opening allows a left turn. A valid left wall reading allows a right turn. If the front remains blocked after the right turn, the robot attempts a second right turn.
-- **Blue** requires two consecutive detections. The robot stops for five seconds, then drives forward for up to 1.5 seconds while checking front clearance. Both `tillcolor` and `final_maze` show solid blue on the status pixels during the stop. `tillcolor` also blinks the built-in LED.
-- **Black** requires two consecutive detections. The robot backs up and confirms five consecutive white readings before turning. If necessary, it can reverse for up to 1.8 seconds total, then waits and keeps checking the floor. An incomplete right turn gets one retry for the remaining angle. If that fails, the robot waits for a safe heading and continues once the gyro confirms it.
+- **Blue** requires two consecutive detections. The robot stops for five seconds, then checks the floor and sonar before normal wall following resumes. Three white readings allow a new blue stop. Both sketches show blue and blink the built-in LED during the pause.
+- **Black** stops the motors on the first reading. A second consecutive reading starts retreat. Black detection is active immediately after the U-turn. The robot backs up and confirms five consecutive white readings before turning. If necessary, it can reverse for up to 1.8 seconds total, then waits and keeps checking the floor. An incomplete right turn gets one retry for the remaining angle. If that fails, the robot waits for a safe heading and continues once the gyro confirms it.
 
 ## Navigation faults
 
 A missed front echo pauses forward motion and triggers a retry after 35 ms. The robot keeps checking automatically and resumes when the front sensor reports a valid echo. Outside the post-turn check and turn cooldown, the robot can turn in place toward a confirmed left opening if the front echo is still missing. After a gyro turn, it waits for two valid front readings that agree on whether the path is blocked. A missing left echo cannot establish an opening. With a valid clear front reading and an unknown left reading, the robot holds its heading. With a blocked front and an unknown left reading, it waits and checks again.
 
-During recovery, `tillcolor` and `final_maze` show amber on the status pixels. `tillcolor` and `maze_navigation` light the built-in LED. The Serial Monitor logs recovery progress. A persistent sensor failure, unconfirmed black-tile clearance, or unresolved turn can keep the robot stationary. A reset is unnecessary when valid measurements return.
+During recovery, `tillcolor` and `final_maze` show yellow on the status pixels. Invalid color reads stop the motors until three valid samples return. An interrupted retreat waits for five white readings before turning. The Serial Monitor logs recovery progress. A persistent sensor failure, unconfirmed black-tile clearance, or unresolved turn can keep the robot stationary. A reset is unnecessary when valid measurements return.
 
 ## Speed settings
 
