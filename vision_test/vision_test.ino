@@ -3,7 +3,7 @@
 #include <Servo.h>
 #include <Seeed_Arduino_SSCMA.h>
 
-constexpr int CLOSED = 20, OPEN = 70, CAPACITY = 8;
+constexpr int CLOSED = 0, OPEN = 70, CAPACITY = 8;
 constexpr unsigned long MOVE_MS = 400;
 const char *labels[] = {"PHI", "PSI", "OMEGA"};
 const int drops[] = {2, 1, 0};
@@ -134,6 +134,8 @@ void setup() {
     digitalWrite(pin, LOW);
   }
   Serial.begin(115200);
+  // Close before camera setup, even if the camera is disconnected.
+  moveGate(CLOSED);
   Wire.setSDA(8);
   Wire.setSCL(9);
   Wire.begin();
