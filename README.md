@@ -165,7 +165,7 @@ On the day  /  Read this before switching on
 
 - Ask the official when to switch on and what to do if you get stuck. Keep the robot off. Check the kit count. The code expects eight at each restart. Follow the event limit.
 - Place the robot on the white start tile facing the course. Check the camera faces left. Remove the USB cable. Wait for permission.
-- Switch on once. Move your hands away. Keep the robot still. Without USB it can wait about eight seconds before checking the sensors. Purple means wait. After the checks and a three-second countdown, it drives by itself.
+- Switch on once. Move your hands away. Keep the robot still. The robot starts checking its sensors right away, even without USB. Purple means wait. After the checks and a three-second countdown, it drives by itself.
 - Watch from outside the maze. At the finish, ask the official before you switch off. The robot does not know when the round ends.
 
 > There is no separate Go button in this program. Green can also show at power-up. Keep clear as soon as you switch on.

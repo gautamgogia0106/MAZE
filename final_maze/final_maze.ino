@@ -1673,15 +1673,7 @@ void setup() {
   // USB SERIAL
   Serial.begin(115200);
 
-  unsigned long serialWaitStart = millis();
-
-  while (
-    !Serial &&
-    millis() - serialWaitStart < 8000UL
-  ) {
-    delay(10);
-  }
-
+  // Start sensor checks on battery without waiting for a USB host.
   delay(200);
 
   Serial.println(
