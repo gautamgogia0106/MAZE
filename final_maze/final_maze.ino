@@ -30,8 +30,7 @@ constexpr int VICTIM_CLASS_COUNT = 3;
 // Test unloaded first. Calibrate one kit per sweep before running the maze.
 constexpr bool KIT_DISPENSER_ENABLED = true;
 constexpr int KIT_SERVO_PIN = 14;
-constexpr int KIT_STARTUP_ANGLE = 0;
-constexpr int KIT_CLOSED_ANGLE = 20;  // Return after each drop.
+constexpr int KIT_CLOSED_ANGLE = 0;  // Startup and return after each drop.
 constexpr int KIT_RELEASE_ANGLE = 70;
 constexpr unsigned long KIT_SERVO_SETTLE_MS = 400;
 constexpr int KITS_LOADED_AT_START = 8;
@@ -1709,7 +1708,7 @@ void setup() {
   // Preload the first pulse before GP14 starts driving the gate.
   // Sensor checks and gyro calibration give the servo time to settle.
   if (KIT_DISPENSER_ENABLED) {
-    kitGate.write(KIT_STARTUP_ANGLE);
+    kitGate.write(KIT_CLOSED_ANGLE);
     kitGate.attach(KIT_SERVO_PIN);
   }
 
