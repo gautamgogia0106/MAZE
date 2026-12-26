@@ -2,6 +2,8 @@
 
 [Download the student PDF](docs/MAZE-Grade-5.pdf?raw=true)
 
+[Test the servo and camera](#try-the-camera-and-gate) · [Download the test UF2](firmware/vision_test.uf2?raw=true)
+
 **Competition day** [Recalibrate during a run](#teach-the-floor-sensor) · [RGB lights](#read-the-rgb-lights) · [Start the run](#my-competition-checklist) · [Quick help](#what-if-i-get-stuck)
 
 In the PDF, print pages 7–10 for the practice table and competition. Page 6 is the wiring map. Page 10 is the RGB light guide.
@@ -81,43 +83,50 @@ Try one job at a time. Use the file list above each time you switch jobs.
 
 ## Try the camera and gate
 
-Load Camera and gate. The wheels stay still. Start with an empty gate. Send one command at a time in Serial Monitor.
+Empty the gate and raise the wheels before you load Camera and gate (vision_test.uf2). Keep your fingers clear. The gate moves to 0° at startup, even without a camera.
 
-### Read the signs first
+**One drop**  0° closed → 70° open → 0° closed
 
-- Send ? for help. Look for VICTIM CAMERA READY. This means the Pico can talk to the camera.
-- Send v to see what the camera finds. Show one sign at a time. Check its number below. The gate stays still.
-- If the numbers are wrong, stop. Ask an adult to check the picture model on the camera. The Pico file does not teach it the signs.
+### 1   Try the empty gate
 
-### Check the empty gate
+- In Arduino IDE, open Serial Monitor at 115200. Send one command at a time. Press Enter and wait for each move to finish.
+- Send `o` (letter O) to hold the gate open at 70°. Send `c` to close it at 0°.
+- Send `1` for one drop. Then send `2` for two drops. Check that the gate closes at 0° between drops and after the last one.
 
-- Send c to close it. Send o to open it. Send c again. If the gate gets stuck, switch off power and tell your helper.
-- Send 1 for one opening. Wait for it to close. Send 2 for two openings. These tests also work without a camera.
+### 2   Check the camera
 
-### Match a sign to a kit count
+- Send `?` and look for VICTIM CAMERA READY. Send `v` to see the scores. The gate stays still. Show one sign at a time. Match its ID below.
+- If the IDs are wrong, stop. Ask a helper to check the camera model. The Pico file alone cannot teach the camera the signs.
 
-- Send a to try one sign. The camera must see the same sign twice with a score of at least 80% each time. Send a again for the next sign.
-- 0   Φ   PHI = 2 kits      1   Ψ   PSI = 1 kit      2   Ω   OMEGA = 0 kits
+### 3   Test one sign at a time
 
-> In this test, s stops the test and closes the gate if in use. In Colors, s saves and starts.
+- Send `a` and show one sign. The camera must see the same sign twice in a row and score it at least 80% each time. Count the openings. Remove the sign and send `a` again for the next test.
+
+| Sign | Camera ID | Gate openings |
+|---|---|---|
+| Φ PHI | 0 | 2 |
+| Ψ PSI | 1 | 1 |
+| Ω OMEGA | 2 | 0 |
+
+> In Camera and gate, s stops the test and closes the gate. If the gate buzzes or sticks, switch off power and ask for help. Never force it.
 
 ## Run a rescue mission
 
-First try the kit gate on the stand. Then let your robot try a short maze with a helper.
+The test and Full maze use the same angles. The servo starts at 0°, opens to 70° and returns to 0° after every kit.
 
 ### Try one real kit
 
-- Stay in Camera and gate. Switch off power to load one kit. Turn it on and send 1. Did just one kit fall out?
-- The Pico counts gate moves, even when empty. It starts at eight after a restart. Send r to reset the test count to eight. Always check the real kits yourself.
+- Stay in Camera and gate. Switch off power before loading one kit. Turn it on. Check that the gate closes and the kit stays inside.
+- Send `1`. Did exactly one kit fall out? Did the gate close all the way? If either check fails, switch off and ask for help before adding more kits.
+- The test counts drops even when empty. Send `r` while idle to reset the count to eight. Count the real kits yourself.
 
 ### Load Full maze
 
-- Use the last file above. Start with the gate empty. Keep the robot still on white while it starts. The gate may move at startup.
-- Put a sign on the left wall about 10 cm from the left sensor. Put a wall ahead, about 30 cm away. Both wall sensors need a clear view.
-- Watch for five red flashes. Then count the gate openings. Show a blank wall for three clear camera views before the next sign.
-- When the empty test works, switch off power. Ask your helper to load the kits. Try a short run on the floor.
+- Load 04-final_maze.uf2 with the gate empty. Keep the robot still on white. Put a sign on the left wall about 10 cm from the left sensor. Place a wall about 30 cm ahead. Full maze checks for a sign only when the left wall is 12.5 cm away or closer.
+- Watch for five red flashes on the first light. Count the gate openings. Show a blank wall for three clear camera views before the next sign.
+- When the empty test works, switch off. Ask your helper to load the kits. Try a short run on the floor.
 
-> The full maze program checks for signs only when the left wall is 12.5 cm away or closer.
+> In Full maze, c starts color calibration. In that menu, s saves the colors and starts the robot. The gate test commands only work in Camera and gate.
 
 ## Teach the floor sensor
 
