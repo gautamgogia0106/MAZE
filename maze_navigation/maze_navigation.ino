@@ -1,3 +1,4 @@
+#include <EEPROM.h>
 #include <Arduino.h>
 #include <Wire.h>
 #include <MPU6050_light.h>
@@ -46,7 +47,123 @@ unsigned long ignoreLeftUntil = 0;
 
 MPU6050 mpu(Wire1);
 
+constexpr int EEPROM_BYTES = 256;
+// Shared EEPROM layout for the three standalone navigation sketches.
+// Bytes 0..63 are reserved for tile calibration. Never save course heading.
+constexpr int GYRO_SLOT = 64;
+struct GyroRecord {
+  uint32_t version;
+  uint32_t address;
+  float bias[3];
+  uint32_t check;
+
+  uint32_t checksum() const {
+    uint32_t hash = 2166136261u;
+    const uint8_t *bytes = reinterpret_cast<const uint8_t *>(this);
+    for (size_t i = 0; i < offsetof(GyroRecord, check); ++i)
+      hash = (hash ^ bytes[i]) * 16777619u;
+    return hash;
+  }
+  bool valid(uint8_t device) const {
+    if (version != 0x47595201u || address != device || check != checksum()) return false;
+    for (float value : bias)
+      if (!isfinite(value) || fabsf(value) > 25.0f) return false;
+    return true;
+  }
+};
+static_assert(GYRO_SLOT + sizeof(GyroRecord) <= EEPROM_BYTES, "Gyro record exceeds EEPROM");
+bool frontSonarWaiting = false;
+bool gyroPending = false;
+
+// Read a complete MPU frame. The default MPU6050_light configuration uses
+// 65.5 counts per degree/second and 16384 counts per g.
+bool measureGyro(float *bias) {
+  constexpr int samples = 500;
+  float mean[3] = {}, variation[3] = {};
+  for (int n = 1; n <= samples; ++n) {
+    Wire1.beginTransmission(mpu.getAddress());
+    Wire1.write(0x3B);
+    if (Wire1.endTransmission(false) != 0 ||
+        Wire1.requestFrom(mpu.getAddress(), 14) != 14) return false;
+    int16_t frame[7];
+    for (int i = 0; i < 7; ++i) {
+      int high = Wire1.read();
+      frame[i] = int16_t((high << 8) | Wire1.read());
+    }
+    float gravity2 = 0;
+    for (int axis = 0; axis < 3; ++axis) {
+      float accel = frame[axis] / 16384.0f;
+      gravity2 += accel * accel;
+      float rate = frame[axis + 4] / 65.5f;
+      if (fabsf(rate) > 25.0f) return false;
+      float delta = rate - mean[axis];
+      mean[axis] += delta / n;
+      variation[axis] += delta * (rate - mean[axis]);
+    }
+    if (gravity2 < 0.64f || gravity2 > 1.44f) return false;
+    delay(1);
+  }
+  for (int axis = 0; axis < 3; ++axis) {
+    if (variation[axis] > samples * 0.5f * 0.5f) return false;
+    bias[axis] = mean[axis];
+  }
+  return true;
+}
+
+void prepareGyro(bool force) {
+  stopMotors();
+  setStatusColor(160, 0, 255);
+  GyroRecord data = {};
+  EEPROM.get(GYRO_SLOT, data);
+  if (!force && data.valid(mpu.getAddress())) {
+    Serial.println("GYRO LOADED");
+  } else {
+    Serial.println("GYRO CALIBRATION - KEEP STILL");
+    // Only a manual request needs time for the wheels to stop.
+    if (force) delay(300);
+    while (!measureGyro(data.bias)) {
+      setStatusColor(255, 255, 0);
+      Serial.println("GYRO RETRY - KEEP STILL AND CHECK MPU");
+      delay(400);
+      setStatusColor(160, 0, 255);
+    }
+    data.version = 0x47595201u;
+    data.address = mpu.getAddress();
+    data.check = data.checksum();
+    EEPROM.put(GYRO_SLOT, data);
+    Serial.println(EEPROM.commit() ? "GYRO SAVED" : "GYRO SAVE FAILED - USING RAM ONLY");
+  }
+  mpu.setGyroOffsets(data.bias[0], data.bias[1], data.bias[2]);
+  updateMPU();
+  gyroPending = false;
+  Serial.println("MPU READY - SEND g TO RECALIBRATE");
+}
+
+void recalibrateGyro() {
+  prepareGyro(true);
+  startStraightHeading();
+  postTurnFrontCheck = true;
+  lastTurnTime = millis();
+  ignoreLeftUntil = lastTurnTime;
+  if (frontSonarWaiting) showNavigationRecovery();
+  else clearNavigationRecovery();
+}
+
+bool pollCalibration() {
+  if (gyroPending) return true;
+  while (Serial.available()) {
+    int key = Serial.read();
+    if (key == 'g' || key == 'G') {
+      gyroPending = true;
+      stopMotors();
+      return true;
+    }
+  }
+  return false;
+}
+
 void setMotors(int leftSpeed, int rightSpeed) {
+  if ((leftSpeed || rightSpeed) && pollCalibration()) return;
   leftSpeed = constrain(leftSpeed, -255, 255);
   rightSpeed = constrain(rightSpeed, -255, 255);
 
@@ -103,7 +220,7 @@ void stopMotors() {
 
 constexpr float NO_ECHO = -1.0f;
 constexpr unsigned long SONAR_RETRY_DELAY_MS = 35;
-bool frontSonarWaiting = false;
+
 
 constexpr int STRIP_DATA_PIN = 15;
 constexpr int STRIP_PIXEL_COUNT = 8;
@@ -262,6 +379,7 @@ bool gyroTurn(float cutoffDegrees, bool leftTurn) {
   bool completed = false;
 
   while (millis() - startTime < 4000) {
+    if (pollCalibration()) return false;
     updateMPU();
 
     float turned =
@@ -346,6 +464,7 @@ bool moveForward(unsigned long duration) {
   unsigned long startTime = millis();
 
   while (millis() - startTime < duration) {
+    if (pollCalibration()) return false;
     updateMPU();
 
     float front = readFront();
@@ -374,6 +493,7 @@ void findLeftWall() {
   int wallConfirmations = 0;
 
   while (millis() - startTime < searchTimeout) {
+    if (pollCalibration()) return;
     updateMPU();
 
     float front = readFront();
@@ -448,6 +568,7 @@ void setup() {
 
   // USB SERIAL
   Serial.begin(115200);
+  EEPROM.begin(EEPROM_BYTES);
 
   Serial.println("PICO MAZE - NAVIGATION ONLY");
 
@@ -474,17 +595,17 @@ void setup() {
     Serial.println("MPU NOT READY - checking GP6/GP7 again.");
     delay(100);
   }
-  setStatusColor(160, 0, 255);
-  Serial.println("KEEP ROBOT STILL");
-  mpu.calcOffsets();
-
-  Serial.println("MPU READY");
+  prepareGyro(false);
 
   startStraightHeading();
   setStatusColor(0, 255, 0);
 }
 
 void loop() {
+  if (pollCalibration()) {
+    recalibrateGyro();
+    return;
+  }
   updateMPU();
 
   float front = readFront();

@@ -6,7 +6,7 @@ Before startup, check both driver channels and the front and left ECHO dividers 
 
 For `tillcolor` and `final_maze`, connect MPU6050 SDA to GP6 and SCL to GP7. The TCS34725 uses GP10 SDA and GP11 SCL. Grove Vision uses GP8 SDA and GP9 SCL in `final_maze`. Stage 2 uses the same GP6/GP7 pair for the MPU6050.
 
-If valid tile thresholds are saved, the robot skips color calibration and starts as soon as the sensors are ready. Keep it still while the gyro calibrates on every boot. Keep the wheels raised and send `c` to recalibrate. If the saved record is missing or invalid, the robot stays stopped and prompts you to calibrate.
+If valid tile thresholds are saved, the robot skips color calibration and starts as soon as the sensors are ready. Stages 2–4 share gyro offsets on the same Pico. Keep it still for 500 readings the first time or if the saved offsets are invalid. Later boots load the offsets. To refresh them, raise the wheels on a stand, empty the gate and send `g` at 115200 baud. Keep still through any retries. Driving can resume immediately after calibration unless the color menu is open. Keep the wheels raised and send `c` to recalibrate. If the saved record is missing or invalid, the robot stays stopped and prompts you to calibrate.
 
 1. Open the Serial Monitor at **115200 baud** and reset the Pico. Keep the chassis still while the MPU6050 measures its offsets.
 2. When the calibration prompt appears, place the sensor over the white, blue, and black samples in turn. Keep the sensor at its normal height and use the lighting expected in the maze. Send the matching command for each tile and wait for the reading before moving the robot.

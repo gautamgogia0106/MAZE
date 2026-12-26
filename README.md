@@ -4,9 +4,9 @@
 
 [Test the servo and camera](#try-the-camera-and-gate) · [Download the test UF2](firmware/vision_test.uf2?raw=true)
 
-**Competition day** [Recalibrate during a run](#teach-the-floor-sensor) · [RGB lights](#read-the-rgb-lights) · [Start the run](#my-competition-checklist) · [Quick help](#what-if-i-get-stuck)
+**Competition day** [Gyro calibration](#teach-the-gyro-to-stay-straight) · [Recalibrate during a run](#teach-the-floor-sensor) · [RGB lights](#read-the-rgb-lights) · [Start the run](#my-competition-checklist) · [Quick help](#what-if-i-get-stuck)
 
-In the PDF, print pages 7–10 for the practice table and competition. Page 6 is the wiring map. Page 10 is the RGB light guide.
+In the PDF, print pages 7–11 for the practice table and competition. Page 6 is the wiring map. Page 10 is the RGB light guide. Page 11 explains the gyro.
 
 > **Raise the wheels before powering on or flashing.** The motor test starts immediately. Navigation starts as soon as the sensors and saved settings are ready. Keep still for the gyro.
 
@@ -130,6 +130,29 @@ The test and Full maze use the same angles. The servo starts at 0°, opens to 70
 
 > In Full maze, c starts color calibration. In that menu, s saves the colors and starts the robot. The gate test commands only work in Camera and gate.
 
+## Teach the gyro to stay straight
+
+Use `g` in **Walls**, **Colors** or **Full maze** at the practice table.
+
+### What does the Pico remember?
+
+- The gyro senses turns. Even when it sits still, it may report a tiny turn. The Pico measures this error so it can take it away.
+- The first time, keep the robot still for 500 readings. The Pico saves the result. All three programs on that Pico can use it. Next time, GYRO LOADED means it skipped the 500 readings. The robot can move right after its checks.
+
+### How to calibrate again
+
+- Put the robot on a steady stand with the wheels up and gate empty. Use a USB data cable. Open Arduino IDE, pick the Pico port and open Serial Monitor at 115200.
+- Send `g` or `G` and press Enter. The motors stop. A gate sweep may finish first. Keep the robot still while the lights are purple.
+- Look for GYRO SAVED. Stay clear. Driving can start again right away. If you were in the color menu, it stays open. Finish the colors on page 7.
+
+### When should I repeat the test?
+
+- Try a straight path and a corner at practice. If the robot drifts, the room is much warmer or colder, or you changed the gyro, repeat the test with `g`.
+- Yellow and GYRO RETRY? Stop touching the robot. It tries again on its own. If it keeps trying, switch off and ask for help.
+- GYRO SAVE FAILED means the new setting works for this run only. Try `g` again at practice. Check the next start for GYRO LOADED.
+
+> Remember: g teaches the gyro. In Colors and Full maze, c teaches floor colors. One does not erase the other.
+
 ## Teach the floor sensor
 
 Colors and Full maze  /  Start here if the robot mixes up tiles
@@ -177,7 +200,7 @@ On the day  /  Read this before switching on
 
 - Ask the official when to switch on and what to do if you get stuck. Keep the robot off. Check the kit count. The code expects eight at each restart. Follow the event limit.
 - Place the robot on the white start tile facing the course. Check the camera faces left. Remove the USB cable. Wait for permission.
-- Switch on once and move your hands away. Sensor checks start right away, even without USB. Keep the robot still while it learns which way it faces. With saved colors, it drives as soon as the checks finish.
+- Switch on once and move your hands away. Sensor checks start right away, even without USB. Keep the robot still while it checks the gyro. With saved colors, it drives as soon as the checks finish.
 - Watch from outside the maze. At the finish, ask the official before you switch off. The robot does not know when the round ends.
 
 > There is no separate Go button. Clear the path before switching on. During a round, ask the official before touching the robot or using a laptop.
