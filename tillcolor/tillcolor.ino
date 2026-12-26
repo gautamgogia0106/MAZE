@@ -313,7 +313,29 @@ const unsigned long BLACK_REVERSE_MAX = 1200;
 // Same motor polarity as the movement test
 // ==========================================
 
+// Latch requests here; only the top-level loop starts the calibration menu.
+// This lets nested moves unwind instead of resuming an old turn after saving.
+bool calibrationPending = false;
+bool calibrationActive = false;
+
+bool pollCalibration() {
+  if (calibrationActive) return false;  // The menu owns the serial input.
+  if (calibrationPending) return true;
+  while (Serial.available()) {
+    int key = Serial.read();
+    if (key == 'c' || key == 'C') {
+      calibrationPending = true;
+      stopMotors();
+      Serial.println("CALIBRATION REQUESTED - STOPPED. Wait for the color menu.");
+      return true;
+    }
+  }
+  return false;
+}
+
 void setMotors(int leftSpeed, int rightSpeed) {
+  // A stop command never polls, so pollCalibration can safely call stopMotors.
+  if ((leftSpeed || rightSpeed) && pollCalibration()) return;
   leftSpeed = constrain(leftSpeed, -255, 255);
   rightSpeed = constrain(rightSpeed, -255, 255);
 
@@ -544,6 +566,7 @@ void forwardMPU(int driveSpeed) {
 // ==========================================
 
 bool gyroTurn(float cutoffDegrees, bool leftTurn) {
+  if (pollCalibration()) return false;
   setStatusColor(160, 0, 255);
   updateMPU();
 
@@ -566,6 +589,7 @@ bool gyroTurn(float cutoffDegrees, bool leftTurn) {
   bool completed = false;
 
   while (millis() - startTime < 4000) {
+    if (pollCalibration()) return false;
     updateMPU();
 
     float turned =
@@ -629,6 +653,7 @@ void recoverColorSensor() {
   Serial.println("COLOR SENSOR FAULT - STOPPED; RETRYING");
   int good = 0;
   while (good < 3) {
+    pollCalibration();  // Queue c, but require valid samples before calibration.
     updateMPU();
     if (!good) {
       delay(250);
@@ -715,6 +740,7 @@ void handleBlueTile() {
   unsigned long startTime = millis();
 
   while (millis() - startTime < 5000UL) {
+    if (pollCalibration()) return;
     digitalWrite(LED_BUILTIN, ((millis() - startTime) / 250UL) % 2 == 0);
     updateMPU();
     delay(1);
@@ -749,10 +775,12 @@ float blackTurnRemaining() {
 
 void finishBlackUTurn() {
   while (blackTurnsCompleted < 2) {
+    if (pollCalibration()) return;
     delay(200);
     updateMPU();
     blackTurnGoal = mpu.getAngleZ() - LEFT_GYRO_SIGN * BLACK_TILE_TURN_ANGLE;
     if (!turnRight()) {
+      if (pollCalibration()) return;
       float remaining = blackTurnRemaining();
       // Resume the uncompleted portion of this turn once, not a new full turn.
       if (remaining > 2.0f && !gyroTurn(remaining, false)) {
@@ -821,6 +849,7 @@ void handleBlackTile() {
   ) {
     updateMPU();
 
+    if (pollCalibration()) return;
     backward();
 
     TileType tile = readTile();
@@ -862,6 +891,7 @@ void handleBlackTile() {
 
 bool checkColor() {
   TileType tile = readTile();
+  if (pollCalibration()) return true;
   if (tile == INVALID_TILE) return true;
 
   if (tile == BLACK_TILE) {
@@ -949,6 +979,7 @@ bool moveForward(unsigned long duration) {
   unsigned long startTime = millis();
 
   while (millis() - startTime < duration) {
+    if (pollCalibration()) return false;
     updateMPU();
 
     if (checkColor()) {
@@ -986,6 +1017,7 @@ void findLeftWall() {
   int wallConfirmations = 0;
 
   while (millis() - startTime < searchTimeout) {
+    if (pollCalibration()) return;
     updateMPU();
 
     if (checkColor()) {
@@ -1224,6 +1256,12 @@ void printColorThresholds(
 
 void runColorCalibration() {
   stopMotors();
+  calibrationActive = true;
+  calibrationPending = false;
+  blackRetreatWaiting = blackTurnWaiting = false;
+  blackTurnsCompleted = 0;
+  frontSonarWaiting = false;
+  digitalWrite(LED_BUILTIN, LOW);
   setStatusColor(160, 0, 255);
 
   whiteProfile = {};
@@ -1289,7 +1327,10 @@ void runColorCalibration() {
       continue;
     }
 
-    if (command == 'w') {
+    if (command == 'c') {
+      Serial.println("Already stopped. Send w, b, k, then p to preview and s to save.");
+    }
+    else if (command == 'w') {
       captureColorProfile("WHITE", whiteProfile);
     }
 
@@ -1407,6 +1448,10 @@ void runColorCalibration() {
 
   blueClearCount = 0;
   blackWhiteCount = 0;
+  calibrationActive = false;
+  postTurnFrontCheck = true;  // Recheck clearance after the robot was moved.
+  lastTurnTime = millis();
+  ignoreLeftUntil = lastTurnTime;
 
   startStraightHeading();
   stopMotors();
@@ -1548,6 +1593,7 @@ void setup() {
 
   Serial.println("COLOR SENSOR READY");
 
+  if (calibrationPending) needsColorCalibration = true;
   if (!needsColorCalibration) {
     setStatusColor(160, 0, 255);
     Serial.println("Using saved tile thresholds. Starting in 3 seconds; send c to recalibrate.");
@@ -1583,18 +1629,11 @@ void setup() {
 // ==========================================
 
 void loop() {
-  if (serviceBlackRecovery()) {
+  if (pollCalibration()) {
+    runColorCalibration();
     return;
   }
-
-  if (Serial.available()) {
-    char command = (char)Serial.read();
-
-    if (command == 'c' || command == 'C') {
-      runColorCalibration();
-      return;
-    }
-  }
+  if (serviceBlackRecovery()) return;
 
   updateMPU();
 
