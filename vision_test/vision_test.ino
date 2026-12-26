@@ -83,6 +83,7 @@ void command(char key) {
   stopVision();
   switch (key) {
     case 'v': case 'a':
+      if (!ready) ready = camera.begin(&Wire, -1, 0x62, 2, 100000);
       if (!ready) { help(); return; }
       streaming = true;
       armed = key == 'a';
@@ -140,7 +141,6 @@ void setup() {
   Wire.setSCL(9);
   Wire.begin();
   Wire.setClock(100000);
-  delay(1500);
   ready = camera.begin(&Wire, -1, 0x62, 2, 100000);
   help();
 }

@@ -6,12 +6,12 @@ Before startup, check both driver channels and the front and left ECHO dividers 
 
 For `tillcolor` and `final_maze`, connect MPU6050 SDA to GP6 and SCL to GP7. The TCS34725 uses GP10 SDA and GP11 SCL. Grove Vision uses GP8 SDA and GP9 SCL in `final_maze`. Stage 2 uses the same GP6/GP7 pair for the MPU6050.
 
-If valid tile thresholds are saved, the robot skips color calibration and starts three seconds after sensor initialization. Keep it still while the gyro calibrates on every boot. Send `c` during the countdown to calibrate before moving. If the saved record is missing or invalid, the robot stays stopped and prompts you to calibrate.
+If valid tile thresholds are saved, the robot skips color calibration and starts as soon as the sensors are ready. Keep it still while the gyro calibrates on every boot. Keep the wheels raised and send `c` to recalibrate. If the saved record is missing or invalid, the robot stays stopped and prompts you to calibrate.
 
 1. Open the Serial Monitor at **115200 baud** and reset the Pico. Keep the chassis still while the MPU6050 measures its offsets.
 2. When the calibration prompt appears, place the sensor over the white, blue, and black samples in turn. Keep the sensor at its normal height and use the lighting expected in the maze. Send the matching command for each tile and wait for the reading before moving the robot.
 3. Send **p** to check the calculated thresholds. Black must have the lowest clear-channel reading, and blue must have the highest blue-to-clear ratio. Blue and white can read in either brightness order. If the values fail this check, adjust the setup and recapture.
-4. Place the robot on the white starting tile and send **s**. A successful save writes the thresholds to Pico flash and starts navigation after a three-second countdown.
+4. Place the robot on the white starting tile and send **s**. A successful save writes the thresholds to Pico flash and starts navigation immediately.
 
 | Command | Action |
 | --- | --- |
@@ -29,7 +29,7 @@ The five thresholds are stored in Pico flash and reused after power cycles. Reca
 
 In Stage 3 or 4, send `c` or `C` in Serial Monitor at 115200 baud. Wait for `COLOR CALIBRATION - ROBOT STOPPED`. The old maneuver is canceled. A camera request may take time to return. If a kit sweep has started, the gate closes and any remaining drops are canceled. Check the actual kits. The software count is preserved. A color sensor fault queues the request until three valid samples return.
 
-Capture white (`w`), blue (`b`) and black (`k`). Preview with `p` or clear samples with `r`. Put the robot on white facing the path, then send `s`. A white flash confirms the save. The robot starts after three seconds.
+Capture white (`w`), blue (`b`) and black (`k`). Preview with `p` or clear samples with `r`. Put the robot on white facing the path, then send `s`. A white flash confirms the save. Navigation starts immediately.
 
 ## Navigation and tile behavior
 

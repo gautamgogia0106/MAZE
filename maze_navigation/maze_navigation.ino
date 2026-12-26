@@ -449,17 +449,6 @@ void setup() {
   // USB SERIAL
   Serial.begin(115200);
 
-  unsigned long serialWaitStart = millis();
-
-  while (
-    !Serial &&
-    millis() - serialWaitStart < 8000UL
-  ) {
-    delay(10);
-  }
-
-  delay(200);
-
   Serial.println("PICO MAZE - NAVIGATION ONLY");
 
   // ULTRASONIC
@@ -480,40 +469,17 @@ void setup() {
   Wire1.begin();
   Wire1.setClock(100000);
 
-  delay(500);
-
-  // MPU6050
-  byte status = mpu.begin();
-
-  Serial.print("MPU STATUS: ");
-  Serial.println(status);
-
-  if (status != 0) {
+  while (mpu.begin() != 0) {
     stopMotors();
-
-    while (true) {
-      Serial.println(
-        "MPU FAILED - CHECK MPU6050 WIRING ON GP6/GP7 AND RESET."
-      );
-      delay(1000);
-    }
+    Serial.println("MPU NOT READY - checking GP6/GP7 again.");
+    delay(100);
   }
-
   setStatusColor(160, 0, 255);
   Serial.println("KEEP ROBOT STILL");
-
-  delay(1000);
-
   mpu.calcOffsets();
 
   Serial.println("MPU READY");
 
-  Serial.println("Navigation starts in 3 seconds");
-  unsigned long start = millis();
-  while (millis() - start < 3000UL) {
-    updateMPU();
-    delay(5);
-  }
   startStraightHeading();
   setStatusColor(0, 255, 0);
 }

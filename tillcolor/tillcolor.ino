@@ -424,7 +424,11 @@ constexpr uint8_t STRIP_BRIGHTNESS = 48;
 static_assert(STRIP_PIXEL_COUNT >= 2, "Use at least two pixels for separate indicators");
 Adafruit_NeoPixel statusStrip(STRIP_PIXEL_COUNT, STRIP_DATA_PIN, NEO_GRB + NEO_KHZ800);
 
+bool saveFlash = false;
+unsigned long saveTime = 0;
+
 void setStatusColor(uint8_t red, uint8_t green, uint8_t blue) {
+  saveFlash = red == 255 && green == 255 && blue == 255;
   // Keep pixel 0 reserved so the strip matches final_maze.
   statusStrip.clear();
   statusStrip.fill(statusStrip.Color(red, green, blue), 1);
@@ -1413,25 +1417,6 @@ void runColorCalibration() {
         "CALIBRATION SAVED TO PICO FLASH"
       );
 
-      Serial.println(
-        "Place robot on the WHITE starting tile. Starting in 3 seconds..."
-      );
-
-      setStatusColor(255, 255, 255);
-      unsigned long countdownStart = millis();
-
-      bool savedFlash = true;
-      while (
-        millis() - countdownStart < 3000UL
-      ) {
-        if (savedFlash && millis() - countdownStart >= 500UL) {
-          savedFlash = false;
-          setStatusColor(160, 0, 255);
-        }
-        updateMPU();
-        delay(5);
-      }
-
       break;
     }
 
@@ -1456,7 +1441,9 @@ void runColorCalibration() {
   startStraightHeading();
   stopMotors();
 
-  setStatusColor(0, 255, 0);
+  // Show the save confirmation without delaying the first floor check.
+  saveTime = millis();
+  setStatusColor(255, 255, 255);
   Serial.println(
     "CALIBRATION COMPLETE - STARTING MAZE NAVIGATION"
   );
@@ -1482,7 +1469,6 @@ bool beginMazeMPU() {
 
   // Restart only the MPU bus; do not disturb the color sensor/camera bus.
   selectMazeI2C1(MPU_SDA, MPU_SCL);
-  delay(500);
 
   int sdaLevel = digitalRead(MPU_SDA);
   int sclLevel = digitalRead(MPU_SCL);
@@ -1532,8 +1518,6 @@ void setup() {
   Serial.begin(115200);
 
   // Start sensor checks on battery without waiting for a USB host.
-  delay(200);
-
   Serial.println(
     "PICO MAZE - STARTUP"
   );
@@ -1564,15 +1548,14 @@ void setup() {
   while (!beginMazeMPU()) {
     stopMotors();
     setStatusColor(255, 255, 0);
-    Serial.println("MPU NOT READY - retrying in 2 seconds.");
+    Serial.println("MPU NOT READY - retrying.");
     Serial.println("Check MPU power/GND/SDA GP6/SCL GP7. Motors remain stopped.");
-    delay(2000);
+    delay(100);
   }
 
   setStatusColor(160, 0, 255);
   Serial.println("KEEP ROBOT STILL");
 
-  delay(1000);
 
   mpu.calcOffsets();
 
@@ -1585,24 +1568,7 @@ void setup() {
 
   Serial.println("COLOR SENSOR READY");
 
-  if (calibrationPending) needsColorCalibration = true;
-  if (!needsColorCalibration) {
-    setStatusColor(160, 0, 255);
-    Serial.println("Using saved tile thresholds. Starting in 3 seconds; send c to recalibrate.");
-    unsigned long countdownStart = millis();
-    while (millis() - countdownStart < 3000UL) {
-      updateMPU();
-      if (Serial.available()) {
-        int command = Serial.read();
-        if (command == 'c' || command == 'C') {
-          needsColorCalibration = true;
-          break;
-        }
-      }
-      delay(5);
-    }
-  }
-
+  if (pollCalibration()) needsColorCalibration = true;
   if (needsColorCalibration) {
     runColorCalibration();
   } else {
@@ -1621,6 +1587,7 @@ void setup() {
 // ==========================================
 
 void loop() {
+  if (saveFlash && millis() - saveTime >= 500UL) setStatusColor(0, 255, 0);
   if (pollCalibration()) {
     runColorCalibration();
     return;

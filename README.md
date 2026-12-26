@@ -8,6 +8,8 @@
 
 In the PDF, print pages 7–10 for the practice table and competition. Page 6 is the wiring map. Page 10 is the RGB light guide.
 
+> **Raise the wheels before powering on or flashing.** The motor test starts immediately. Navigation starts as soon as the sensors and saved settings are ready. Keep still for the gyro.
+
 ## Meet your maze robot
 
 Can you help a robot find its way and drop the right number of rescue kits?
@@ -53,7 +55,7 @@ A program is a list of steps. Each blue link below gives the Pico one job. The f
 
 ### Copy the file with your helper
 
-- 1. Start with Wheels. Download the file to your computer.
+- 1. Download Wheels. It starts as soon as the file loads.
 - 2. With the wheels up and battery off, hold BOOTSEL on the Pico. Plug its USB cable into the computer. Let go.
 - 3. Open the drive called RPI-RP2. Copy the file to it. The drive goes away when the Pico starts its new job.
 - 4. In Arduino IDE, pick the Pico port. Open Serial Monitor and choose 115200. This is where you read and send messages.
@@ -75,7 +77,7 @@ Try one job at a time. Use the file list above each time you switch jobs.
 
 ### 3. Colors • Back on the stand
 
-- Keep the floor sensor at its usual height above each sample. If it already knows the colors, send c during the three-second countdown to teach it again.
+- Keep the floor sensor at its usual height above each sample. If it already knows the colors, raise the wheels and send c to teach it again.
 - Send one letter at a time. Use w on white, b on blue and k on black. Wait for a reply each time. Send p to check.
 - Put white under the sensor. Send s to save and start. On a flat course, blue means wait five seconds. Black means back away. Use black paper, never a real drop.
 
@@ -139,7 +141,7 @@ Colors and Full maze  /  Start here if the robot mixes up tiles
 
 ### 2   Recalibrate during a run
 
-- Send c or C while driving, turning, backing up or waiting on blue. You can also send it during the startup countdown. If the color menu is already open, go to step 3.
+- Send c or C while driving, turning, backing up or waiting on blue. Keep the wheels raised. There is no start delay. If the color menu is already open, go to step 3.
 - Wait for COLOR CALIBRATION - ROBOT STOPPED. Check the wheels and gate have stopped. A camera check or gate move may finish first. If the lights stay yellow, see page 9.
 
 ### 3   Take three readings
@@ -151,7 +153,7 @@ Colors and Full maze  /  Start here if the robot mixes up tiles
 
 ### 4   Save and start again
 
-- Put white back under the sensor. Face the path. Keep clear and send s. A white flash means saved. The wheels can start after three seconds. If saving fails, the robot stays still. Try s again.
+- Put white back under the sensor. Face the path. Keep clear and send s. A white flash means saved. The wheels can start right away. If saving fails, the robot stays still. Try s again.
 - The old move is canceled. The Pico keeps your colors when power is off. You can run on battery alone. To send c, you need a computer.
 
 > Check the program first. In Camera and gate, c closes the gate and s stops the test. Use Colors or Full maze to teach colors.
@@ -175,7 +177,7 @@ On the day  /  Read this before switching on
 
 - Ask the official when to switch on and what to do if you get stuck. Keep the robot off. Check the kit count. The code expects eight at each restart. Follow the event limit.
 - Place the robot on the white start tile facing the course. Check the camera faces left. Remove the USB cable. Wait for permission.
-- Switch on once and move your hands away. Sensor checks start right away, even without USB. Keep the robot still while it learns which way it faces. With saved colors, it drives after the checks and a three-second countdown.
+- Switch on once and move your hands away. Sensor checks start right away, even without USB. Keep the robot still while it learns which way it faces. With saved colors, it drives as soon as the checks finish.
 - Watch from outside the maze. At the finish, ask the official before you switch off. The robot does not know when the round ends.
 
 > There is no separate Go button. Clear the path before switching on. During a round, ask the official before touching the robot or using a laptop.
@@ -210,8 +212,8 @@ In Colors and Full maze, look at which lights are on. Only Full maze uses the fi
 | Lights | Meaning | What happens |
 |---|---|---|
 | **Green** | Ready to drive | Keep the path clear. The robot may already be moving. |
-| **Purple** | Getting ready or turning | Keep still at startup. Purple also shows while you teach colors, during the countdown and on turns. |
-| **White** | Colors saved | A quick white flash means the save worked. The three-second countdown has started. |
+| **Purple** | Getting ready or turning | Keep still at startup. Purple also shows while you teach colors and on turns. |
+| **White** | Colors saved | A quick white flash means the save worked. The wheels may already be moving. |
 | **Blue** | Blue tile | Two blue readings start a five-second pause. Then the robot checks the floor and walls again. Three white readings let it stop for blue again. |
 | **Red strip** | Black tile | It stops at the first black reading. A second black reading makes it back up. It backs up for at least half a second and needs five white readings to turn around. It can spot black again right away. |
 | **Yellow** | Waiting for help or a new reading | Stand clear. The robot can start moving again when the problem clears. See page 9. |
