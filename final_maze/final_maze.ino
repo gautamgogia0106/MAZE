@@ -1025,7 +1025,7 @@ TileType readTile() {
 // ==========================================
 
 void handleBlueTile() {
-  stopMotors();
+  // checkColor already stopped the motors on both samples.
 
   Serial.println("BLUE TILE DETECTED");
   Serial.println("WAITING 5 SECONDS");
@@ -1034,12 +1034,13 @@ void handleBlueTile() {
   unsigned long startTime = millis();
 
   while (millis() - startTime < 5000UL) {
-    if (pollCalibration()) return;
+    pollCalibration();  // Queue c/g without shortening the five-second stop.
     digitalWrite(LED_BUILTIN, ((millis() - startTime) / 250UL) % 2 == 0);
     updateMPU();
     delay(1);
   }
   digitalWrite(LED_BUILTIN, LOW);
+  if (pollCalibration()) return;
   if (frontSonarWaiting) showNavigationRecovery();
   else clearNavigationRecovery();
   startStraightHeading();
@@ -1207,7 +1208,13 @@ bool checkColor() {
   blackCount = 0;
   if (tile == BLUE_TILE) {
     blueClearCount = 0;
-    if (!blueHandled && ++blueCount >= COLOR_CONFIRM_COUNT) {
+    if (!blueHandled) {
+      // Hold until the next fresh floor sample, including during alignment.
+      stopMotors();
+      if (++blueCount < COLOR_CONFIRM_COUNT) {
+        Serial.println("BLUE CANDIDATE - STOPPED FOR CONFIRMATION");
+        return true;
+      }
       blueHandled = true;
       blueCount = 0;
       handleBlueTile();
