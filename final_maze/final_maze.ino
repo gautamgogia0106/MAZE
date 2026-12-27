@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <Wire.h>
+#include <atomic>
 #include <MPU6050_light.h>
 #include <Adafruit_TCS34725.h>
 #include <EEPROM.h>
@@ -18,7 +19,7 @@ constexpr uint8_t STRIP_BRIGHTNESS = 48;
 static_assert(STRIP_PIXEL_COUNT >= 2, "Use at least two pixels for separate indicators");
 
 Adafruit_NeoPixel statusStrip(STRIP_PIXEL_COUNT, STRIP_DATA_PIN, NEO_GRB + NEO_KHZ800);
-constexpr int VICTIM_MIN_SCORE = 80;
+constexpr int VICTIM_MIN_SCORE = 73;  // Integer confidence > 72.
 constexpr float VICTIM_MAX_WALL_CM = 12.5f;
 constexpr unsigned long VISION_POLL_MS = 500;
 constexpr unsigned long CHASSIS_SETTLE_MS = 120;
@@ -40,7 +41,22 @@ static_assert(KITS_LOADED_AT_START >= 0 && KITS_LOADED_AT_START <= 8,
 Servo kitGate;
 int kitsRemaining = KITS_LOADED_AT_START;
 SSCMA victimVision;
-bool victimVisionReady = false;
+// One producer and one consumer. Only core 1 accesses Wire and SSCMA.
+// Release/acquire publishes the entire result before core 0 can read it.
+bool core1_separate_stack = true;
+enum VisionPhase { VISION_OFF, VISION_START, VISION_OFFLINE, VISION_IDLE,
+                   VISION_REQUEST, VISION_RESULT };
+std::atomic<int> visionPhase{VISION_OFF};
+struct VisionFrame {
+  int status;
+  int target;
+  int confidence;
+};
+VisionFrame visionFrame;
+unsigned long requestedAt = 0;
+bool discardVision = false;
+int candidateClass = -1;
+unsigned long candidateAt = 0;
 bool victimSignalLatched = false;
 int clearVictimFrames = 0;
 unsigned long lastVisionPoll = 0;
@@ -681,39 +697,54 @@ void setVictimPixel(bool lit) {
   statusStrip.show();
 }
 
-void beginVictimVision() {
-  if (!VICTIM_VISION_ENABLED) {
+void setup1() {
+  while (visionPhase.load() == VISION_OFF) delay(5);
+  Wire.setSDA(GROVE_SDA);
+  Wire.setSCL(GROVE_SCL);
+}
+
+void loop1() {
+  int phase = visionPhase.load(std::memory_order_acquire);
+  if (phase == VISION_START || phase == VISION_OFFLINE) {
+    // SSCMA starts Wire and sets its clock. Never hold a lock during I2C.
+    bool ready = victimVision.begin(&Wire, -1, 0x62, 2, 100000);
+    visionPhase.store(ready ? VISION_IDLE : VISION_OFFLINE);
+    if (!ready) delay(2000);
+    return;
+  }
+  if (phase != VISION_REQUEST) {
+    delay(2);
     return;
   }
 
-  victimVisionReady = victimVision.begin(&Wire, -1, 0x62, 2, 100000);
-  Serial.println(victimVisionReady ? "VICTIM CAMERA READY" : "VICTIM CAMERA UNAVAILABLE");
+  VisionFrame frame = {victimVision.invoke(1, false, false), -1, -1};
+  if (frame.status == 0) {
+    for (const auto &box : victimVision.boxes()) {
+      int id = box.target;
+      if (id >= 0 && id < VICTIM_CLASS_COUNT && box.score > frame.confidence) {
+        frame.target = id;
+        frame.confidence = box.score;
+      }
+    }
+  }
+  visionFrame = frame;
+  visionPhase.store(VISION_RESULT, std::memory_order_release);
 }
 
-// -3 means letter boxes were below the confidence threshold.
-// -2 means inference failed; -1 means no supported letter boxes were present.
-int readVictimClass() {
-  int status = victimVision.invoke(1, false, false);
-  updateMPU();
-  if (status != 0) {
-    Serial.println("VICTIM CAMERA INFERENCE FAILED");
-    return -2;
-  }
+// Core 0 owns all decisions, motor commands, serial output and Wire1 sensors.
+void cancelVisionCheck() {
+  candidateClass = -1;
+  discardVision = true;
+}
 
-  int target = -1;
-  int bestScore = VICTIM_MIN_SCORE - 1;
-  bool hasLetterBox = false;
-  for (const auto &box : victimVision.boxes()) {
-    if (box.target >= VICTIM_CLASS_COUNT) {
-      continue;
-    }
-    hasLetterBox = true;
-    if (box.score > bestScore) {
-      bestScore = box.score;
-      target = box.target;
-    }
-  }
-  return target == -1 && hasLetterBox ? -3 : target;
+void reportVisionStatus() {
+  static int previous = VISION_OFF;
+  int phase = visionPhase.load();
+  if (phase == VISION_REQUEST || phase == VISION_RESULT) phase = VISION_IDLE;
+  if (phase == previous) return;
+  previous = phase;
+  if (phase == VISION_IDLE) Serial.println("VICTIM CAMERA READY");
+  if (phase == VISION_OFFLINE) Serial.println("VICTIM CAMERA UNAVAILABLE - RETRYING");
 }
 
 void dispenseVictimKits(int victimClass) {
@@ -773,50 +804,71 @@ void signalVictim(int victimClass) {
 }
 
 bool checkVictim(float leftDistance) {
-  if (!victimVisionReady || millis() - lastVisionPoll < VISION_POLL_MS) {
-    return false;
+  const bool closeWall = leftDistance != NO_ECHO && leftDistance <= VICTIM_MAX_WALL_CM;
+  const unsigned long now = millis();
+  const int phase = visionPhase.load(std::memory_order_acquire);
+  if (!victimSignalLatched && !closeWall) cancelVisionCheck();
+  if (candidateClass >= 0 && now - candidateAt > 2200UL) cancelVisionCheck();
+
+  if (phase == VISION_IDLE) {
+    bool confirm = candidateClass >= 0;
+    if (confirm) {
+      stopMotors();
+      if (now - candidateAt < CHASSIS_SETTLE_MS) return true;
+    } else if ((!closeWall && !victimSignalLatched) || now - lastVisionPoll < VISION_POLL_MS) {
+      return false;
+    }
+    discardVision = false;
+    requestedAt = lastVisionPoll = now;
+    visionPhase.store(VISION_REQUEST, std::memory_order_release);
+    return confirm;
+  }
+  if (phase != VISION_RESULT) {
+    if (candidateClass < 0) return false;
+    stopMotors();
+    return true;
   }
 
-  // While latched, keep polling even after leaving the wall so empty
-  // frames can clear the latch. A timeout alone never clears it.
-  if (!victimSignalLatched &&
-      (leftDistance == NO_ECHO || leftDistance > VICTIM_MAX_WALL_CM)) {
+  // Consume exactly once. Never use a frame captured before a turn or floor stop.
+  const VisionFrame frame = visionFrame;
+  visionPhase.store(VISION_IDLE, std::memory_order_release);
+  const int previous = candidateClass;
+  candidateClass = -1;
+  if (frame.status != 0) {
+    Serial.print("VICTIM CAMERA INFERENCE FAILED - STATUS ");
+    Serial.println(frame.status);
+    clearVictimFrames = 0;
     return false;
   }
-
-  // The SSCMA call can block until its timeout. Leave PWM off while it runs.
-  stopMotors();
-  delay(CHASSIS_SETTLE_MS);
-  if (pollCalibration()) return true;
-  int victimClass = readVictimClass();
-  if (pollCalibration()) return true;
-  lastVisionPoll = millis();
-
+  if (discardVision || (previous < 0 && now - requestedAt > VISION_POLL_MS)) {
+    clearVictimFrames = 0;
+    return false;
+  }
   if (victimSignalLatched) {
-    clearVictimFrames = victimClass == -1 ? clearVictimFrames + 1 : 0;
+    clearVictimFrames = frame.target < 0 ? clearVictimFrames + 1 : 0;
     if (clearVictimFrames >= VICTIM_CLEAR_FRAMES) {
       victimSignalLatched = false;
       clearVictimFrames = 0;
     }
     return false;
   }
-
-  if (victimClass < 0 || readVictimClass() != victimClass) {
-    lastVisionPoll = millis();
-    return false;
+  if (!closeWall || frame.target < 0) return false;
+  Serial.print("VICTIM TARGET ");
+  Serial.print(frame.target);
+  Serial.print(" SCORE ");
+  Serial.println(frame.confidence);
+  if (frame.confidence < VICTIM_MIN_SCORE) return false;
+  if (previous < 0) {
+    stopMotors();
+    candidateClass = frame.target;
+    candidateAt = now;
+    return true;
   }
-
-  // Keep the two ultrasonic bursts separated, even after a fast inference.
-  delay(SONAR_RETRY_DELAY_MS);
-  float confirmedDistance = readLeft();
-  if (confirmedDistance == NO_ECHO || confirmedDistance > VICTIM_MAX_WALL_CM) {
-    lastVisionPoll = millis();
-    return false;
-  }
-
+  // This loop has already checked the floor and measured the wall again.
+  if (previous != frame.target) return false;
   if (pollCalibration()) return true;
   victimSignalLatched = true;
-  signalVictim(victimClass);
+  signalVictim(frame.target);
   lastVisionPoll = millis();
   return true;
 }
@@ -860,6 +912,7 @@ void forwardMPU(int driveSpeed) {
 // ==========================================
 
 bool gyroTurn(float cutoffDegrees, bool leftTurn) {
+  cancelVisionCheck();
   if (pollCalibration()) return false;
   setStatusColor(160, 0, 255);
   updateMPU();
@@ -1849,12 +1902,6 @@ void setup() {
   digitalWrite(FRONT_TRIG, LOW);
   digitalWrite(LEFT_TRIG, LOW);
 
-  // The Grove Vision camera uses Wire on GP8 / GP9.
-  Wire.setSDA(GROVE_SDA);
-  Wire.setSCL(GROVE_SCL);
-  Wire.begin();
-  Wire.setClock(100000);
-
   // MPU6050 uses a separate controller: Wire1 on GP6 / GP7.
   Serial.println("STARTING MPU6050: SDA GP6 / SCL GP7 (Wire1)");
 
@@ -1874,7 +1921,7 @@ void setup() {
   }
 
   Serial.println("COLOR SENSOR READY");
-  beginVictimVision();
+  if (VICTIM_VISION_ENABLED) visionPhase.store(VISION_START);
 
   pollCalibration();
   if (gyroPending) prepareGyro(true);
@@ -1897,8 +1944,10 @@ void setup() {
 // ==========================================
 
 void loop() {
+  reportVisionStatus();
   if (saveFlash && millis() - saveTime >= 500UL) setStatusColor(0, 255, 0);
   if (pollCalibration()) {
+    cancelVisionCheck();
     if (gyroPending) {
       // Keep any pending black-floor safety checks and the kit count.
       blueCount = blackCount = blueClearCount = 0;
@@ -1914,12 +1963,14 @@ void loop() {
 
   // COLOR HAS PRIORITY
   if (checkColor()) {
+    cancelVisionCheck();
     stopMotors();
     return;
   }
 
   float front = readFront();
   if (front == NO_ECHO) {
+    cancelVisionCheck();
     // Turn in place only when the left sensor independently sees an opening.
     delay(SONAR_RETRY_DELAY_MS);
     if (!postTurnFrontCheck && millis() - lastTurnTime > turnCooldown &&
@@ -1948,6 +1999,9 @@ void loop() {
   Serial.println(mpu.getAngleZ());
 
   if (checkVictim(leftDist)) return;
+  // At a corner, allow a pending scan to finish before turning away.
+  if (frontBlocked && visionPhase.load() == VISION_REQUEST &&
+      !discardVision && millis() - requestedAt <= VISION_POLL_MS) return;
 
   // FRONT BLOCKED
   if (frontBlocked) {
