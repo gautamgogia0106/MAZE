@@ -7,8 +7,8 @@
 // Standalone automatic dispenser. Start with an empty, unobstructed gate.
 constexpr int CLOSED = 0, OPEN = 180, CAPACITY = 8;
 constexpr unsigned long MOVE_MS = 800;
-constexpr int MIN_SCORE = 73;
-const char *labels[] = {"PHI", "PSI", "OMEGA"};
+constexpr int MIN_SCORE = 73, NOTHING_SCORE = 55;
+const char *labels[] = {"PHI", "PSI", "OMEGA", "NOTHING"};
 const int drops[] = {2, 1, 0};
 SSCMA camera;
 Servo gate;
@@ -25,7 +25,7 @@ struct Frame {
 Frame incoming;
 
 // Core 1 owns the camera. Never overwrite an unread frame.
-constexpr uint32_t TIMEOUT_MS = 10000, GAP_MS = 500;
+constexpr uint32_t TIMEOUT_MS = 10000, GAP_MS = 100;
 unsigned failures = 0;
 
 void connectCamera() {
@@ -51,9 +51,6 @@ void scan(Frame &frame) {
   camera.write(request, sizeof(request) - 1);
   while (!done && millis() - frame.started < TIMEOUT_MS) {
     camera.fetch([&](const char *data, size_t length) {
-      if (Serial) {
-        Serial.printf("RAW +%lu ms %.*s\n", millis() - frame.started, (int)length, data);
-      }
       JsonDocument msg;
       if (done || deserializeJson(msg, data, length)) return;
       if (strncmp(msg["name"] | "", "INVOKE", 6) || !msg["code"].is<int>()) return;
@@ -88,16 +85,10 @@ void loop1() {
   }
   Frame frame = {CMD_ETIMEDOUT, -1, 0, millis(), generation.load()};
   scan(frame);
-  const unsigned long elapsed = millis() - frame.started;
-  if (Serial) {
-    Serial.printf("INVOKE %lu ms | status %d | %s\n", elapsed, frame.status,
-                  elapsed >= TIMEOUT_MS ? "deadline reached" : "camera reply");
-  }
   failures = frame.status ? failures + 1 : 0;
-  if (frame.status || frame.target >= 0) {
-    incoming = frame;
-    phase.store(RESULT, std::memory_order_release);
-  }
+  // Empty results also break the consecutive NOTHING count.
+  incoming = frame;
+  phase.store(RESULT, std::memory_order_release);
   delay(GAP_MS);
 }
 // Core 0 owns the gate, serial commands and kit counter.
@@ -129,7 +120,7 @@ void commands() {
 }
 
 void dispense(int id) {
-  Serial.print("VICTIM IDENTIFIED: "); Serial.println(labels[id]);
+  if (!drops[id]) Serial.println("NO KIT REQUIRED");
   for (int i = 0; i < drops[id]; ++i) {
     commands();
     if (!enabled) break;
@@ -138,6 +129,7 @@ void dispense(int id) {
     delay(MOVE_MS);
     commands();
     if (!enabled) break;
+    Serial.printf("DISPENSING KIT %d OF %d\n", i + 1, drops[id]);
     gate.write(OPEN);
     --stock;
     delay(MOVE_MS);
@@ -154,11 +146,15 @@ void processFrame(const Frame &frame) {
     return;
   }
   int id = frame.target;
-  Serial.print("TARGET "); Serial.print(id);
-  Serial.print(" SCORE "); Serial.println(frame.score);
+  if (id < 0 || id > 3) {
+    emptyFrames = 0;
+    Serial.println("NO VALID CLASS");
+    return;
+  }
   if (latched) {
-    bool clear = id == 3 && frame.score >= MIN_SCORE;
+    bool clear = id == 3 && frame.score >= NOTHING_SCORE;
     emptyFrames = clear ? emptyFrames + 1 : 0;
+    Serial.printf("%s %d%% | REARM %d/3\n", labels[id], frame.score, emptyFrames);
     if (emptyFrames >= 3) {
       latched = false;
       emptyFrames = 0;
@@ -166,10 +162,15 @@ void processFrame(const Frame &frame) {
     }
     return;
   }
-  if (id < 0 || id >= 3 || frame.score < MIN_SCORE) return;
+  if (id == 3 || frame.score < MIN_SCORE) {
+    Serial.printf("%s %d%% | NO ACTION\n", labels[id], frame.score);
+    return;
+  }
+  Serial.printf("%s DETECTED - %d%%\n", labels[id], frame.score);
   latched = true;
   dispense(id);
   discardScans();
+  Serial.println("WAITING FOR SIGN REMOVAL");
 }
 
 void setup() {
