@@ -22,7 +22,7 @@ void loop() {
     return;
   }
   if (attempts % 10 == 0) {
-    Serial.print("Camera: ");
+    Serial.print("I2C results only 1,0,1 | Camera: ");
     Serial.print(AI.name());
     Serial.print(" | ID: ");
     Serial.println(AI.ID());
@@ -30,7 +30,9 @@ void loop() {
 
   AI.classes().clear();
   unsigned long start = millis();
-  int status = AI.invoke(1, false, false);
+  // Seeed Arduino SSCMA 1.0.3 serializes (times, !filter, filter).
+  // true sends AT+INVOKE=1,0,1: report unchanged results and omit images.
+  int status = AI.invoke(1, true, false);
   unsigned long elapsed = millis() - start;
   ++attempts;
   if (status == 0) ++successes;
