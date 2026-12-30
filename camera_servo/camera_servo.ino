@@ -25,35 +25,73 @@ struct Frame {
 Frame incoming;
 
 // Core 1 owns the camera. Never overwrite an unread frame.
-void setup1() {
-  while (phase.load() == OFF) delay(1);
-  Wire.setSDA(8);
-  Wire.setSCL(9);
-  Wire.begin();
-  while (!camera.begin(&Wire)) {
+constexpr uint32_t TIMEOUT_MS = 3000, GAP_MS = 200;
+unsigned failures = 0;
+
+void connectCamera() {
+  // SSCMA begins Wire and sets its clock internally.
+  while (!camera.begin(&Wire, -1, I2C_ADDRESS, 2, 100000)) {
     phase.store(OFFLINE);
     delay(2000);
   }
   phase.store(READY);
 }
 
-void loop1() {
-  unsigned long epoch = generation.load();
-  unsigned long started = millis();
-  int status = camera.invoke(1, false, false);
-  if (phase.load(std::memory_order_acquire) != READY) return;
-  Frame frame = {status, -1, 0, started, epoch};
-  if (status == 0) {
-    for (const auto &result : camera.classes()) {
-      frame.target = result.target;
-      frame.score = result.score;
-    }
-    if (frame.target < 0) return;
-  }
-  incoming = frame;
-  phase.store(RESULT, std::memory_order_release);
+void setup1() {
+  while (phase.load() == OFF) delay(1);
+  Wire.setSDA(8);
+  Wire.setSCL(9);
+  connectCamera();
 }
 
+// Same command as invoke(1, false, false). Read both replies with one deadline.
+void scan(Frame &frame) {
+  constexpr char request[] = "AT+INVOKE=1,1,0\r\n";
+  bool acknowledged = false, done = false;
+  camera.write(request, sizeof(request) - 1);
+  while (!done && millis() - frame.started < TIMEOUT_MS) {
+    camera.fetch([&](const char *data, size_t length) {
+      JsonDocument msg;
+      if (done || deserializeJson(msg, data, length)) return;
+      if (strncmp(msg["name"] | "", "INVOKE", 6) || !msg["code"].is<int>()) return;
+      int type = msg["type"] | -1;
+      if (type != CMD_TYPE_RESPONSE && !(acknowledged && type == CMD_TYPE_EVENT)) return;
+      int code = msg["code"];
+      if (code || type == CMD_TYPE_EVENT) {
+        frame.status = code;
+        done = true;
+        if (code) return;
+        for (JsonArray cls : msg["data"]["classes"].as<JsonArray>()) {
+          if (!cls[0].is<int>() || !cls[1].is<int>()) continue;
+          frame.score = cls[0];
+          frame.target = cls[1];
+        }
+      } else {
+        acknowledged = true;
+      }
+    });
+    if (!done) delay(2);
+  }
+}
+
+void loop1() {
+  if (phase.load() != READY) { delay(1); return; }
+  if (failures >= 3) {
+    phase.store(OFFLINE);
+    Wire.end();
+    delay(200);
+    connectCamera();
+    failures = 0;
+  }
+  Frame frame = {CMD_ETIMEDOUT, -1, 0, millis(), generation.load()};
+  scan(frame);
+  failures = frame.status ? failures + 1 : 0;
+  if (frame.status || frame.target >= 0) {
+    incoming = frame;
+    phase.store(RESULT, std::memory_order_release);
+  }
+  delay(GAP_MS);
+}
 // Core 0 owns the gate, serial commands and kit counter.
 void discardScans() {
   generation.store(generation.load() + 1);
@@ -151,7 +189,7 @@ void loop() {
   if (!enabled || !gate.attached() || state != RESULT) { delay(1); return; }
   Frame frame = incoming;
   phase.store(READY, std::memory_order_release);
-  if (frame.generation != generation.load() || millis() - frame.started > 500UL) {
+  if (frame.generation != generation.load() || millis() - frame.started > TIMEOUT_MS) {
     emptyFrames = 0;
     if (frame.status != 0) processFrame(frame);
     return;

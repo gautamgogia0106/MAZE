@@ -10,3 +10,9 @@
 6. Send `s` to pause and close or `a` to resume. Commands can wait for a scan or gate cycle to finish. For manual control use the [bench test](../docs/vision-test.md).
 
 This program does not check wall distance. Flash [Final Maze](../firmware/04-final_maze.uf2?raw=true) again to drive.
+
+## Camera troubleshooting
+
+The Pico uses 100 kHz I2C and waits 200 ms after each scan. The command reply and classification share a 3-second deadline. After three consecutive failures the Pico restarts its I2C connection and checks the Grove ID and name again. This does not power-cycle the Grove. If reconnection fails, the Pico retries every two seconds.
+
+At 115200 baud, look for CAMERA UNAVAILABLE followed by CAMERA READY and then repeated TARGET and SCORE lines. Keep the gate empty while testing. A timeout prints status 3. The sketch can also report error codes returned by the Grove. Build with ArduinoJson 7 and Seeed Arduino SSCMA.
