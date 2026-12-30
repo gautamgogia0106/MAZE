@@ -8,9 +8,9 @@ unsigned long attempts = 0, successes = 0;
 
 void setup() {
   Serial.begin(115200);
-  // GP8/GP9 are UART1 on the Pico. Disconnect the Grove I2C lines first.
-  Serial2.setTX(8);
-  Serial2.setRX(9);
+  // GP4/GP5 are UART1 on the Pico. Disconnect the Grove I2C lines first.
+  Serial2.setTX(4);
+  Serial2.setRX(5);
   Serial2.setFIFOSize(2048);
   delay(2000);  // Allow the Grove to boot before the single handshake.
   ready = AI.begin(&Serial2, -1, 921600);
@@ -19,7 +19,7 @@ void setup() {
 void loop() {
   // Repeat the cached device details so a late serial connection sees them.
   if (!ready) {
-    Serial.println("UART INIT FAILED on GP8/GP9. Check wiring and restart Pico.");
+    Serial.println("UART INIT FAILED on GP4/GP5. Check wiring and restart Pico.");
     delay(2000);
     return;
   }
