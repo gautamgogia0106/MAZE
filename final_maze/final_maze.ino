@@ -21,8 +21,7 @@ static_assert(STRIP_PIXEL_COUNT >= 2, "Use at least two pixels for separate indi
 Adafruit_NeoPixel statusStrip(STRIP_PIXEL_COUNT, STRIP_DATA_PIN, NEO_GRB + NEO_KHZ800);
 constexpr int VICTIM_MIN_SCORE = 73;  // Integer confidence > 72.
 constexpr float VICTIM_MAX_WALL_CM = 12.5f;
-constexpr unsigned long VISION_POLL_MS = 500;
-constexpr unsigned long CHASSIS_SETTLE_MS = 120;
+constexpr unsigned long VISION_MAX_AGE_MS = 500;
 constexpr unsigned long VICTIM_HALF_BLINK_MS = 500;
 constexpr int VICTIM_BLINK_COUNT = 5;
 constexpr int VICTIM_CLEAR_FRAMES = 3;
@@ -32,8 +31,8 @@ constexpr int VICTIM_CLASS_COUNT = 3;
 constexpr bool KIT_DISPENSER_ENABLED = true;
 constexpr int KIT_SERVO_PIN = 14;
 constexpr int KIT_CLOSED_ANGLE = 0;  // Startup and return after each drop.
-constexpr int KIT_RELEASE_ANGLE = 70;
-constexpr unsigned long KIT_SERVO_SETTLE_MS = 400;
+constexpr int KIT_RELEASE_ANGLE = 180;
+constexpr unsigned long KIT_SERVO_SETTLE_MS = 800;
 constexpr int KITS_LOADED_AT_START = 8;
 static_assert(KITS_LOADED_AT_START >= 0 && KITS_LOADED_AT_START <= 8,
               "The 2026 rules permit at most eight kits");
@@ -44,22 +43,20 @@ SSCMA victimVision;
 // One producer and one consumer. Only core 1 accesses Wire and SSCMA.
 // Release/acquire publishes the entire result before core 0 can read it.
 bool core1_separate_stack = true;
-enum VisionPhase { VISION_OFF, VISION_START, VISION_OFFLINE, VISION_IDLE,
-                   VISION_REQUEST, VISION_RESULT };
+enum VisionPhase { VISION_OFF, VISION_START, VISION_OFFLINE, VISION_IDLE, VISION_RESULT };
 std::atomic<int> visionPhase{VISION_OFF};
+std::atomic<unsigned long> visionGeneration{0};
 struct VisionFrame {
   int status;
   int target;
   int confidence;
+  unsigned long started;
+  unsigned long generation;
 };
 VisionFrame visionFrame;
-unsigned long requestedAt = 0;
-bool discardVision = false;
-int candidateClass = -1;
-unsigned long candidateAt = 0;
 bool victimSignalLatched = false;
 int clearVictimFrames = 0;
-unsigned long lastVisionPoll = 0;
+
 
 
 // ==========================================
@@ -698,49 +695,47 @@ void setVictimPixel(bool lit) {
 }
 
 void setup1() {
-  while (visionPhase.load() == VISION_OFF) delay(5);
+  while (visionPhase.load() == VISION_OFF) delay(1);
   Wire.setSDA(GROVE_SDA);
   Wire.setSCL(GROVE_SCL);
+  Wire.begin();
+  while (!victimVision.begin(&Wire)) {
+    visionPhase.store(VISION_OFFLINE);
+    delay(2000);
+  }
+  visionPhase.store(VISION_IDLE);
 }
 
 void loop1() {
-  int phase = visionPhase.load(std::memory_order_acquire);
-  if (phase == VISION_START || phase == VISION_OFFLINE) {
-    // SSCMA starts Wire and sets its clock. Never hold a lock during I2C.
-    bool ready = victimVision.begin(&Wire, -1, 0x62, 2, 100000);
-    visionPhase.store(ready ? VISION_IDLE : VISION_OFFLINE);
-    if (!ready) delay(2000);
-    return;
-  }
-  if (phase != VISION_REQUEST) {
-    delay(2);
-    return;
-  }
+  // Scan continuously. As with dataincoming, leave an unread result alone.
+  unsigned long generation = visionGeneration.load();
+  unsigned long started = millis();
+  int status = victimVision.invoke(1, false, false);
+  if (visionPhase.load(std::memory_order_acquire) != VISION_IDLE) return;
 
-  VisionFrame frame = {victimVision.invoke(1, false, false), -1, -1};
-  if (frame.status == 0) {
-    for (const auto &box : victimVision.boxes()) {
-      int id = box.target;
-      if (id >= 0 && id < VICTIM_CLASS_COUNT && box.score > frame.confidence) {
-        frame.target = id;
-        frame.confidence = box.score;
-      }
+  VisionFrame frame = {status, -1, 0, started, generation};
+  if (status == 0) {
+    // Match the supplied loop: the last returned class supplies both values.
+    for (const auto &result : victimVision.classes()) {
+      frame.target = result.target;
+      frame.confidence = result.score;
     }
+    if (frame.target < 0) return;
   }
   visionFrame = frame;
   visionPhase.store(VISION_RESULT, std::memory_order_release);
 }
 
-// Core 0 owns all decisions, motor commands, serial output and Wire1 sensors.
 void cancelVisionCheck() {
-  candidateClass = -1;
-  discardVision = true;
+  // Only core 0 advances the generation. Reject in-flight and queued scans.
+  visionGeneration.store(visionGeneration.load() + 1);
+  if (visionPhase.load() == VISION_RESULT) visionPhase.store(VISION_IDLE);
 }
 
 void reportVisionStatus() {
   static int previous = VISION_OFF;
   int phase = visionPhase.load();
-  if (phase == VISION_REQUEST || phase == VISION_RESULT) phase = VISION_IDLE;
+  if (phase == VISION_RESULT) phase = VISION_IDLE;
   if (phase == previous) return;
   previous = phase;
   if (phase == VISION_IDLE) Serial.println("VICTIM CAMERA READY");
@@ -756,6 +751,10 @@ void dispenseVictimKits(int victimClass) {
   int count = min(kitsByClass[victimClass], kitsRemaining);
   for (int i = 0; i < count; i++) {
     // Finish a started sweep, but never begin another with calibration pending.
+    if (pollCalibration()) return;
+    kitGate.write(KIT_CLOSED_ANGLE);
+    delay(KIT_SERVO_SETTLE_MS);
+    updateMPU();
     if (pollCalibration()) return;
     kitGate.write(KIT_RELEASE_ANGLE);
     delay(KIT_SERVO_SETTLE_MS);
@@ -804,72 +803,42 @@ void signalVictim(int victimClass) {
 }
 
 bool checkVictim(float leftDistance) {
-  const bool closeWall = leftDistance != NO_ECHO && leftDistance <= VICTIM_MAX_WALL_CM;
-  const unsigned long now = millis();
-  const int phase = visionPhase.load(std::memory_order_acquire);
-  if (!victimSignalLatched && !closeWall) cancelVisionCheck();
-  if (candidateClass >= 0 && now - candidateAt > 2200UL) cancelVisionCheck();
-
-  if (phase == VISION_IDLE) {
-    bool confirm = candidateClass >= 0;
-    if (confirm) {
-      stopMotors();
-      if (now - candidateAt < CHASSIS_SETTLE_MS) return true;
-    } else if ((!closeWall && !victimSignalLatched) || now - lastVisionPoll < VISION_POLL_MS) {
-      return false;
-    }
-    discardVision = false;
-    requestedAt = lastVisionPoll = now;
-    visionPhase.store(VISION_REQUEST, std::memory_order_release);
-    return confirm;
-  }
-  if (phase != VISION_RESULT) {
-    if (candidateClass < 0) return false;
-    stopMotors();
-    return true;
-  }
-
-  // Consume exactly once. Never use a frame captured before a turn or floor stop.
+  if (visionPhase.load(std::memory_order_acquire) != VISION_RESULT) return false;
   const VisionFrame frame = visionFrame;
   visionPhase.store(VISION_IDLE, std::memory_order_release);
-  const int previous = candidateClass;
-  candidateClass = -1;
   if (frame.status != 0) {
     Serial.print("VICTIM CAMERA INFERENCE FAILED - STATUS ");
     Serial.println(frame.status);
     clearVictimFrames = 0;
     return false;
   }
-  if (discardVision || (previous < 0 && now - requestedAt > VISION_POLL_MS)) {
+  if (frame.generation != visionGeneration.load() ||
+      millis() - frame.started > VISION_MAX_AGE_MS) {
     clearVictimFrames = 0;
     return false;
   }
   if (victimSignalLatched) {
-    clearVictimFrames = frame.target < 0 ? clearVictimFrames + 1 : 0;
+    // The four-class model labels a blank wall as NOTHING (ID 3).
+    bool clear = frame.target == 3 && frame.confidence >= VICTIM_MIN_SCORE;
+    clearVictimFrames = clear ? clearVictimFrames + 1 : 0;
     if (clearVictimFrames >= VICTIM_CLEAR_FRAMES) {
       victimSignalLatched = false;
       clearVictimFrames = 0;
     }
     return false;
   }
-  if (!closeWall || frame.target < 0) return false;
   Serial.print("VICTIM TARGET ");
   Serial.print(frame.target);
   Serial.print(" SCORE ");
   Serial.println(frame.confidence);
-  if (frame.confidence < VICTIM_MIN_SCORE) return false;
-  if (previous < 0) {
-    stopMotors();
-    candidateClass = frame.target;
-    candidateAt = now;
-    return true;
-  }
-  // This loop has already checked the floor and measured the wall again.
-  if (previous != frame.target) return false;
+  if (frame.target < 0 || frame.target >= VICTIM_CLASS_COUNT ||
+      frame.confidence < VICTIM_MIN_SCORE || leftDistance == NO_ECHO ||
+      leftDistance > VICTIM_MAX_WALL_CM) return false;
+  stopMotors();
   if (pollCalibration()) return true;
   victimSignalLatched = true;
   signalVictim(frame.target);
-  lastVisionPoll = millis();
+  cancelVisionCheck();
   return true;
 }
 
@@ -1999,9 +1968,6 @@ void loop() {
   Serial.println(mpu.getAngleZ());
 
   if (checkVictim(leftDist)) return;
-  // At a corner, allow a pending scan to finish before turning away.
-  if (frontBlocked && visionPhase.load() == VISION_REQUEST &&
-      !discardVision && millis() - requestedAt <= VISION_POLL_MS) return;
 
   // FRONT BLOCKED
   if (frontBlocked) {
