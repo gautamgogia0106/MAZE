@@ -25,12 +25,12 @@ struct Frame {
 Frame incoming;
 
 // Core 1 owns the camera. Never overwrite an unread frame.
-constexpr uint32_t TIMEOUT_MS = 3000, GAP_MS = 200;
+constexpr uint32_t TIMEOUT_MS = 10000, GAP_MS = 500;
 unsigned failures = 0;
 
 void connectCamera() {
   // SSCMA begins Wire and sets its clock internally.
-  while (!camera.begin(&Wire, -1, I2C_ADDRESS, 2, 100000)) {
+  while (!camera.begin(&Wire, -1, I2C_ADDRESS, 2, 400000)) {
     phase.store(OFFLINE);
     delay(2000);
   }
@@ -51,6 +51,9 @@ void scan(Frame &frame) {
   camera.write(request, sizeof(request) - 1);
   while (!done && millis() - frame.started < TIMEOUT_MS) {
     camera.fetch([&](const char *data, size_t length) {
+      if (Serial) {
+        Serial.printf("RAW +%lu ms %.*s\n", millis() - frame.started, (int)length, data);
+      }
       JsonDocument msg;
       if (done || deserializeJson(msg, data, length)) return;
       if (strncmp(msg["name"] | "", "INVOKE", 6) || !msg["code"].is<int>()) return;
@@ -76,7 +79,7 @@ void scan(Frame &frame) {
 
 void loop1() {
   if (phase.load() != READY) { delay(1); return; }
-  if (failures >= 3) {
+  if (failures >= 5) {
     phase.store(OFFLINE);
     Wire.end();
     delay(200);
@@ -85,6 +88,11 @@ void loop1() {
   }
   Frame frame = {CMD_ETIMEDOUT, -1, 0, millis(), generation.load()};
   scan(frame);
+  const unsigned long elapsed = millis() - frame.started;
+  if (Serial) {
+    Serial.printf("INVOKE %lu ms | status %d | %s\n", elapsed, frame.status,
+                  elapsed >= TIMEOUT_MS ? "deadline reached" : "camera reply");
+  }
   failures = frame.status ? failures + 1 : 0;
   if (frame.status || frame.target >= 0) {
     incoming = frame;

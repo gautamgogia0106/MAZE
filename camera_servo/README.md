@@ -13,6 +13,8 @@ This program does not check wall distance. Flash [Final Maze](../firmware/04-fin
 
 ## Camera troubleshooting
 
-The Pico uses 100 kHz I2C and waits 200 ms after each scan. The command reply and classification share a 3-second deadline. After three consecutive failures the Pico restarts its I2C connection and checks the Grove ID and name again. This does not power-cycle the Grove. If reconnection fails, the Pico retries every two seconds.
+The Pico uses 400 kHz I2C and waits 500 ms after each scan. The command reply and classification share a 10-second deadline. After five consecutive failures the Pico restarts its I2C connection and checks the Grove ID and name again. This does not power-cycle the Grove. If reconnection fails, the Pico retries every two seconds.
 
 At 115200 baud, look for CAMERA UNAVAILABLE followed by CAMERA READY and then repeated TARGET and SCORE lines. Keep the gate empty while testing. A timeout prints status 3. The sketch can also report error codes returned by the Grove. Build with ArduinoJson 7 and Seeed Arduino SSCMA.
+
+Look for RAW lines showing the Grove replies and elapsed milliseconds. INVOKE shows the total Pico request time, including communication and logging. If status 3 appears, check whether a RAW reply contains code 3 or the Pico reached its deadline waiting for a reply. Keep the sign still during each test because a slow response may trigger the gate several seconds later.
