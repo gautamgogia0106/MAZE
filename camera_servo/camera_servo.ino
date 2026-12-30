@@ -1,35 +1,81 @@
 #include <Arduino.h>
 #include <Wire.h>
+#include <atomic>
 #include <Servo.h>
 #include <Seeed_Arduino_SSCMA.h>
 
 // Standalone automatic dispenser. Start with an empty, unobstructed gate.
-constexpr int CLOSED = 0, OPEN = 70, CAPACITY = 8;
-constexpr unsigned long MOVE_MS = 400;
+constexpr int CLOSED = 0, OPEN = 180, CAPACITY = 8;
+constexpr unsigned long MOVE_MS = 800;
 constexpr int MIN_SCORE = 73;
 const char *labels[] = {"PHI", "PSI", "OMEGA"};
 const int drops[] = {2, 1, 0};
 SSCMA camera;
 Servo gate;
-bool ready = false, enabled = true, latched = false;
-int previous = -1, emptyFrames = 0, stock = CAPACITY;
-unsigned long lastFrame = 0;
+bool core1_separate_stack = true;
+bool enabled = true, latched = false;
+int emptyFrames = 0, stock = CAPACITY;
+enum Phase { OFF, START, OFFLINE, READY, RESULT };
+std::atomic<int> phase{OFF};
+std::atomic<unsigned long> generation{0};
+struct Frame {
+  int status, target, score;
+  unsigned long started, generation;
+};
+Frame incoming;
+
+// Core 1 owns the camera. Never overwrite an unread frame.
+void setup1() {
+  while (phase.load() == OFF) delay(1);
+  Wire.setSDA(8);
+  Wire.setSCL(9);
+  Wire.begin();
+  while (!camera.begin(&Wire)) {
+    phase.store(OFFLINE);
+    delay(2000);
+  }
+  phase.store(READY);
+}
+
+void loop1() {
+  unsigned long epoch = generation.load();
+  unsigned long started = millis();
+  int status = camera.invoke(1, false, false);
+  if (phase.load(std::memory_order_acquire) != READY) return;
+  Frame frame = {status, -1, 0, started, epoch};
+  if (status == 0) {
+    for (const auto &result : camera.classes()) {
+      frame.target = result.target;
+      frame.score = result.score;
+    }
+    if (frame.target < 0) return;
+  }
+  incoming = frame;
+  phase.store(RESULT, std::memory_order_release);
+}
+
+// Core 0 owns the gate, serial commands and kit counter.
+void discardScans() {
+  generation.store(generation.load() + 1);
+  if (phase.load() == RESULT) phase.store(READY);
+  emptyFrames = 0;
+}
 
 void commands() {
   while (Serial.available()) {
     int key = Serial.read();
     if (key == 's' || key == 'S') {
       enabled = false;
-      previous = -1;
+      discardScans();
       gate.write(CLOSED);
       Serial.println("PAUSED - gate closed");
     } else if (key == 'a' || key == 'A') {
       enabled = true;
-      previous = -1;
+      discardScans();
       Serial.println("AUTO");
     } else if (key == '?') {
       Serial.println(enabled ? "AUTO" : "PAUSED");
-      Serial.println(ready ? "CAMERA READY" : "CAMERA NOT READY");
+      Serial.println(phase.load() >= READY ? "CAMERA READY" : "CAMERA NOT READY");
       Serial.print("Estimated kits left: "); Serial.println(stock);
       Serial.println("s pause and close | a resume | ? status");
     }
@@ -42,6 +88,10 @@ void dispense(int id) {
     commands();
     if (!enabled) break;
     if (!stock) { Serial.println("EMPTY - refill and restart"); break; }
+    gate.write(CLOSED);
+    delay(MOVE_MS);
+    commands();
+    if (!enabled) break;
     gate.write(OPEN);
     --stock;
     delay(MOVE_MS);
@@ -51,36 +101,29 @@ void dispense(int id) {
   Serial.print("Estimated kits left: "); Serial.println(stock);
 }
 
-void processFrame(int status) {
-  if (status != 0) {
-    previous = -1;
+void processFrame(const Frame &frame) {
+  if (frame.status != 0) {
     emptyFrames = 0;
-    Serial.print("INFERENCE FAILED - status "); Serial.println(status);
+    Serial.print("INFERENCE FAILED - status "); Serial.println(frame.status);
     return;
   }
-  int best = -1, score = -1;
-  for (const auto &box : camera.boxes()) {
-    int id = box.target;
-    if (id >= 0 && id < 3 && box.score > score) {
-      best = id;
-      score = box.score;
-    }
-  }
-  if (best < 0) {
-    previous = -1;
-    if (latched && ++emptyFrames >= 3) {
+  int id = frame.target;
+  Serial.print("TARGET "); Serial.print(id);
+  Serial.print(" SCORE "); Serial.println(frame.score);
+  if (latched) {
+    bool clear = id == 3 && frame.score >= MIN_SCORE;
+    emptyFrames = clear ? emptyFrames + 1 : 0;
+    if (emptyFrames >= 3) {
       latched = false;
+      emptyFrames = 0;
       Serial.println("READY FOR NEXT SIGN");
     }
     return;
   }
-  emptyFrames = 0;
-  Serial.print(labels[best]); Serial.print(" "); Serial.print(score); Serial.println("%");
-  if (latched || score < MIN_SCORE) { previous = -1; return; }
-  if (previous != best) { previous = best; return; }
-  previous = -1;
+  if (id < 0 || id >= 3 || frame.score < MIN_SCORE) return;
   latched = true;
-  dispense(best);
+  dispense(id);
+  discardScans();
 }
 
 void setup() {
@@ -92,23 +135,26 @@ void setup() {
   gate.write(CLOSED);
   gate.attach(14);
   gate.write(CLOSED);
-  Wire.setSDA(8);
-  Wire.setSCL(9);
-  // SSCMA begins Wire and sets its clock during connection.
+  phase.store(START);
 }
 
 void loop() {
   commands();
-  if (!enabled || !gate.attached()) { delay(10); return; }
-  if (!ready) {
-    ready = camera.begin(&Wire, -1, 0x62, 2, 100000);
-    Serial.println(ready ? "CAMERA READY" : "CAMERA UNAVAILABLE - retrying");
-    if (!ready) { delay(1000); return; }
+  int state = phase.load(std::memory_order_acquire);
+  static int lastState = OFF;
+  int connection = state == RESULT ? READY : state;
+  if (connection != lastState) {
+    lastState = connection;
+    if (connection == READY) Serial.println("CAMERA READY");
+    if (connection == OFFLINE) Serial.println("CAMERA UNAVAILABLE - retrying");
   }
-  if (millis() - lastFrame < 250UL) { delay(1); return; }
-  lastFrame = millis();
-  int status = camera.invoke(1, false, false);
-  commands();
-  if (enabled) processFrame(status);
-  if (status != 0) { ready = false; delay(500); }
+  if (!enabled || !gate.attached() || state != RESULT) { delay(1); return; }
+  Frame frame = incoming;
+  phase.store(READY, std::memory_order_release);
+  if (frame.generation != generation.load() || millis() - frame.started > 500UL) {
+    emptyFrames = 0;
+    if (frame.status != 0) processFrame(frame);
+    return;
+  }
+  processFrame(frame);
 }
