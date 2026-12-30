@@ -102,7 +102,7 @@ Empty the gate and raise the wheels before you load Camera and gate (vision_test
 
 ### 3   Test one sign at a time
 
-- Send `a` and show one sign. The camera must see the same sign twice in a row and score it at least 80% each time. Count the openings. Remove the sign and send `a` again for the next test.
+- Send `a` and show one sign. The camera must see the same sign twice in a row and score it at least 73% each time. Count the openings. Remove the sign and send `a` again for the next test.
 
 | Sign | Camera ID | Gate openings |
 |---|---|---|
@@ -260,4 +260,4 @@ In Colors and Full maze, look at which lights are on. Only Full maze uses the fi
 
    `https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json`
 2. In Boards Manager, install **Raspberry Pi Pico/RP2040/RP2350** by Earle F. Philhower, III. Select **Raspberry Pi Pico** under Tools > Board.
-3. In Library Manager, install **MPU6050_light** and **Adafruit TCS34725**. Accept any requested dependencies. The Arduino-Pico core supplies Wire and EEPROM. Install **Adafruit NeoPixel** for the maze navigation, tile-color, and final maze sketches. Install **Seeed Arduino SSCMA** for the final maze and camera test sketches. The motor test only needs the board core.
+3. In Library Manager, install **MPU6050_light** and **Adafruit TCS34725**. Accept any requested dependencies. The Arduino-Pico core supplies Wire and EEPROM. Install **Adafruit NeoPixel** for the maze navigation, tile-color, and final maze sketches. Install **Seeed Arduino SSCMA 1.0.3** for the final maze and camera test sketches. The motor test only needs the board core.

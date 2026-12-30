@@ -20,6 +20,7 @@ static_assert(STRIP_PIXEL_COUNT >= 2, "Use at least two pixels for separate indi
 
 Adafruit_NeoPixel statusStrip(STRIP_PIXEL_COUNT, STRIP_DATA_PIN, NEO_GRB + NEO_KHZ800);
 constexpr int VICTIM_MIN_SCORE = 73;  // Integer confidence > 72.
+constexpr int NOTHING_SCORE = 55;
 constexpr float VICTIM_MAX_WALL_CM = 12.5f;
 constexpr unsigned long VISION_MAX_AGE_MS = 500;
 constexpr unsigned long VICTIM_HALF_BLINK_MS = 500;
@@ -707,10 +708,21 @@ void setup1() {
 }
 
 void loop1() {
-  // Scan continuously. As with dataincoming, leave an unread result alone.
+  static unsigned failures = 0;
+  if (visionPhase.load() != VISION_IDLE) { delay(1); return; }
+  if (failures >= 5) {
+    visionPhase.store(VISION_OFFLINE);
+    Wire.end();
+    delay(200);
+    setup1();
+    failures = 0;
+  }
+  victimVision.classes().clear();
   unsigned long generation = visionGeneration.load();
   unsigned long started = millis();
-  int status = victimVision.invoke(1, false, false);
+  // SSCMA 1.0.3 sends AT+INVOKE=1,0,1 for repeated results without images.
+  int status = victimVision.invoke(1, true, false);
+  failures = status ? failures + 1 : 0;
   if (visionPhase.load(std::memory_order_acquire) != VISION_IDLE) return;
 
   VisionFrame frame = {status, -1, 0, started, generation};
@@ -720,10 +732,11 @@ void loop1() {
       frame.target = result.target;
       frame.confidence = result.score;
     }
-    if (frame.target < 0) return;
+    // An empty result must reset the consecutive NOTHING count.
   }
   visionFrame = frame;
   visionPhase.store(VISION_RESULT, std::memory_order_release);
+  delay(100);
 }
 
 void cancelVisionCheck() {
@@ -819,9 +832,11 @@ bool checkVictim(float leftDistance) {
   }
   if (victimSignalLatched) {
     // The four-class model labels a blank wall as NOTHING (ID 3).
-    bool clear = frame.target == 3 && frame.confidence >= VICTIM_MIN_SCORE;
+    bool clear = frame.target == 3 && frame.confidence >= NOTHING_SCORE;
     clearVictimFrames = clear ? clearVictimFrames + 1 : 0;
+    Serial.printf("REARM %d/3\n", clearVictimFrames);
     if (clearVictimFrames >= VICTIM_CLEAR_FRAMES) {
+      Serial.println("READY FOR NEXT SIGN");
       victimSignalLatched = false;
       clearVictimFrames = 0;
     }

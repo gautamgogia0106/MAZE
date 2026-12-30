@@ -41,25 +41,26 @@ Label or physically separate the first pixel so the referee can identify it as t
 ## Train and deploy the detector
 
 1. Mount the camera facing the left wall and frame markers at the rulebook height with the robot at its normal wall-following distance. Keep the camera's field of view below the wall top.
-2. Collect images with the installed OV5647. Train an SSCMA-compatible **object detection** model with the three letter classes below, in the exact numerical order. Include rotated letters and varied lighting. Use blank walls, unrelated symbols, and cognitive rings as negative examples with no victim boxes. Hold out images from different walls and lighting for validation.
-3. Deploy the model over USB using [Seeed's custom model guide](https://wiki.seeedstudio.com/grove_vision_ai_v2_sscma/). Verify the actual numerical class IDs, bounding boxes, and 0–100 confidence scores in the preview before enabling the firmware. A stock camera demo model uses a different class map.
-4. Install **Seeed Arduino SSCMA** in Arduino IDE and accept its dependencies, including ArduinoJson if prompted. Flash the [camera-enabled Stage 4 UF2](../firmware/04-final_maze.uf2?raw=true), or compile and upload [`final_maze.ino`](../final_maze/final_maze.ino) for the Pico. Inference runs onboard during navigation.
+2. Collect images with the installed OV5647. Train an SSCMA-compatible **image classification** model with the four classes below, in the exact numerical order. Include rotated letters and varied lighting. Use blank walls, unrelated symbols, and cognitive rings as NOTHING examples. Hold out images from different walls and lighting for validation.
+3. Deploy the model over USB using [Seeed's custom model guide](https://wiki.seeedstudio.com/grove_vision_ai_v2_sscma/). Verify the actual numerical class IDs and 0–100 confidence scores in the preview before enabling the firmware. A stock camera demo model uses a different class map.
+4. Install **Seeed Arduino SSCMA 1.0.3** in Arduino IDE and accept its dependencies, including ArduinoJson if prompted. Flash the [camera-enabled Stage 4 UF2](../firmware/04-final_maze.uf2?raw=true), or compile and upload [`final_maze.ino`](../final_maze/final_maze.ino) for the Pico. Inference runs onboard during navigation.
 
 | Class ID | Label | Kits requested |
 | ---: | --- | ---: |
 | 0 | PHI (Φ), harmed | 2 |
 | 1 | PSI (Ψ), stable | 1 |
 | 2 | OMEGA (Ω), unharmed | 0 |
+| 3 | NOTHING | 0 |
 
-This firmware identifies the three letter victims. Use a three-class model and verify the numeric IDs on the Grove module before loading kits.
+This firmware identifies three letter victims and NOTHING (ID 3). Use a four-class model and verify the numeric IDs on the Grove module before loading kits.
 
 ## Verify the signal and dispenser
 
 Complete the [navigation and corner tests](testing.md#2-maze-navigation-only) with Stage 2 first. The Stage 4 download enables both victim vision and the dispenser.
 
 - Core 0 handles driving, sonar, the dispenser and the gyro and color sensor on Wire1. Core 1 runs the Grove camera on Wire (GP8 and GP9). No rewiring is needed. Camera startup runs in the background and retries if the module is unavailable.
-- Start with the wheels raised and the gate empty. At a close left wall the first scan runs during navigation. Look for `VICTIM TARGET` and `SCORE`. A score above 72% stops the robot for a second scan after at least 120 ms. Both scans must agree and exceed 72%, and the wall must still be close. Stage 4 rejects first results older than 500 ms and cancels confirmation after 2.2 seconds. The separate bench sketch still requires 80%. The dedicated first pixel flashes red for five cycles while all status pixels are dark.
+- Start with the wheels raised and the gate empty. At a close left wall the first scan runs during navigation. Look for `VICTIM TARGET` and `SCORE`. A sign at 73% or higher can stop the robot when the left wall is at most 12.5 cm away. Stage 4 rejects readings older than 500 ms. The bench test requires two matching readings at 73% or higher. The dedicated first pixel flashes red for five cycles while all status pixels are dark.
 - The default 12.5 cm limit is a side-wall range gate. Measure the actual distance to the target at the point the robot stops. A side-wall reading alone cannot prove the robot is within 15 cm of an off-axis target. Tune the mount and reduce the limit if needed. Check braking distance, rotating the actual 2026 markers and including cognitive rings and unrelated symbols. If the motor driver coasts when both inputs go low, confirm that the chassis is fully stationary before the first flash and increase the settling time if needed.
-- The current camera covers the left wall during the main navigation loop. Three successful frames with **no reported letter boxes** rearm the signal after a victim. The latch suppresses continuous sightings. It cannot recognize a previously seen victim after leaving and revisiting the wall.
+- The current camera covers the left wall during the main navigation loop. Three consecutive NOTHING readings at 55% or higher rearm the signal after a victim. The latch suppresses continuous sightings. It cannot recognize a previously seen victim after leaving and revisiting the wall.
 - For the MG90, test the gate unloaded first. Adjust `KIT_CLOSED_ANGLE`, `KIT_RELEASE_ANGLE`, and `KIT_SERVO_SETTLE_MS` to match your mechanism. The starter values are placeholders. Test with one kit before filling the magazine. Reboot to reset the count after testing. Mount the chute toward the left wall and verify each kit lands entirely within 15 cm of the target. Load the number declared in `KITS_LOADED_AT_START` (eight or fewer). The remaining count tracks commanded drops and resets on a Pico reboot. It does not sense jams or empty slots.
 - An unavailable Grove module leaves navigation available and the identification LED off. Check Serial Monitor for `VICTIM CAMERA READY` and use the Serial Monitor for bench tests. Hardware timing, model accuracy, and kit placement need on-robot checks. The existing serial-based startup still needs a physical competition start control under section 4.2.

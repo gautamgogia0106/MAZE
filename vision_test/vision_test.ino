@@ -5,7 +5,7 @@
 
 constexpr int CLOSED = 0, OPEN = 70, CAPACITY = 8;
 constexpr unsigned long MOVE_MS = 400;
-const char *labels[] = {"PHI", "PSI", "OMEGA"};
+const char *labels[] = {"PHI", "PSI", "OMEGA", "NOTHING"};
 const int drops[] = {2, 1, 0};
 SSCMA camera;
 Servo gate;
@@ -83,7 +83,7 @@ void command(char key) {
   stopVision();
   switch (key) {
     case 'v': case 'a':
-      if (!ready) ready = camera.begin(&Wire, -1, 0x62, 2, 100000);
+      if (!ready) ready = camera.begin(&Wire, -1, 0x62, 2, 400000);
       if (!ready) { help(); return; }
       streaming = true;
       armed = key == 'a';
@@ -98,25 +98,26 @@ void command(char key) {
 
 void scanFrame() {
   lastFrame = millis();
-  int status = camera.invoke(1, false, false);
+  camera.classes().clear();
+  int status = camera.invoke(1, true, false);
   if (status != 0) {
     stopVision();
     Serial.print("Inference failed, stopped: "); Serial.println(status);
     return;
   }
-  int best = -1, score = 79;
+  int best = -1, score = 72;
   Serial.print("Frame: ");
-  for (const auto &box : camera.boxes()) {
-    int id = box.target;
+  for (const auto &result : camera.classes()) {
+    int id = result.target;
     Serial.print(id); Serial.print(" ");
-    Serial.print(id >= 0 && id < 3 ? labels[id] : "UNKNOWN");
-    Serial.print(" "); Serial.print((int)box.score); Serial.print("%  ");
-    if (id >= 0 && id < 3 && box.score > score) {
+    Serial.print(id >= 0 && id < 4 ? labels[id] : "UNKNOWN");
+    Serial.print(" "); Serial.print((int)result.score); Serial.print("%  ");
+    if (id >= 0 && id < 3 && result.score > score) {
       best = id;
-      score = box.score;
+      score = result.score;
     }
   }
-  Serial.println(best < 0 ? "No qualifying box" : "OK");
+  Serial.println(best < 0 ? "No qualifying sign" : "OK");
   if (Serial.available()) { previous = -1; return; }
   if (best >= 0 && best == previous) {
     Serial.print("VICTIM IDENTIFIED: "); Serial.println(labels[best]);
@@ -140,13 +141,13 @@ void setup() {
   Wire.setSDA(8);
   Wire.setSCL(9);
   Wire.begin();
-  Wire.setClock(100000);
-  ready = camera.begin(&Wire, -1, 0x62, 2, 100000);
+  Wire.setClock(400000);
+  ready = camera.begin(&Wire, -1, 0x62, 2, 400000);
   help();
 }
 
 void loop() {
   while (Serial.available()) command(Serial.read());
   serviceGate();
-  if (streaming && millis() - lastFrame >= 500) scanFrame();
+  if (streaming && millis() - lastFrame >= 100) scanFrame();
 }
