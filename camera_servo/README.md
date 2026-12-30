@@ -7,7 +7,7 @@
 3. Open Serial Monitor at 115200 baud. Send `?` for status. Show one sign at a time. Core 1 scans continuously. Core 0 acts on one fresh classification at 73% or higher.
 4. PHI (0) opens twice, PSI (1) opens once and OMEGA (2) stays closed. Each opening goes from 0 to 180 degrees and back to 0, waiting 800 ms at each position (2.4 seconds per kit). The program counts up to eight commanded releases per boot. It cannot sense a jam or an empty gate.
 5. Remove the sign until READY FOR NEXT SIGN appears after three consecutive NOTHING readings at 55% or higher. Keep the sign out of view while refilling with power off. Restart after refilling.
-6. Send `s` to pause and close or `a` to resume. Commands can wait for a scan or gate cycle to finish. For manual control use the [bench test](../docs/vision-test.md).
+6. Send `s` to pause and close or `a` to resume. Commands can wait for a scan or gate cycle to finish.
 
 This program does not check wall distance. Flash [Final Maze](../firmware/04-final_maze.uf2?raw=true) again to drive.
 

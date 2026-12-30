@@ -1,8 +1,8 @@
 # Pico Maze Robot | Grade 5
 
-[Download the student PDF](docs/MAZE-Grade-5.pdf?raw=true)
+[Download Full Maze](firmware/04-final_maze.uf2?raw=true) · [Download the student PDF](docs/MAZE-Grade-5.pdf?raw=true)
 
-[Test the servo and camera](#try-the-camera-and-gate) · [Download the test UF2](firmware/vision_test.uf2?raw=true)
+[Test the servo and camera](#try-the-camera-and-gate) · [Download the test UF2](firmware/camera_servo.uf2?raw=true)
 
 **Competition day** [Gyro calibration](#teach-the-gyro-to-stay-straight) · [Recalibrate during a run](#teach-the-floor-sensor) · [RGB lights](#read-the-rgb-lights) · [Start the run](#my-competition-checklist) · [Quick help](#what-if-i-get-stuck)
 
@@ -50,7 +50,7 @@ A program is a list of steps. Each blue link below gives the Pico one job. The f
 - [Wheels   /   01-movment.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/01-movment.uf2)
 - [Walls   /   02-maze_navigation.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/02-maze_navigation.uf2)
 - [Colors   /   03-tillcolor.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/03-tillcolor.uf2)
-- [Camera and gate   /   vision_test.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/vision_test.uf2)
+- [Camera and gate   /   camera_servo.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/camera_servo.uf2)
 - [Full maze   /   04-final_maze.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/04-final_maze.uf2)
 
 ### Copy the file with your helper
@@ -85,24 +85,13 @@ Try one job at a time. Use the file list above each time you switch jobs.
 
 ## Try the camera and gate
 
-Empty the gate and raise the wheels before you load Camera and gate (vision_test.uf2). Keep your fingers clear. The gate moves to 0° at startup, even without a camera.
+Empty the gate, raise the wheels and keep fingers clear. The camera test starts automatically. Disconnect the servo linkage for the first 180° travel check.
 
-**One drop**  0° closed → 70° open → 0° closed
-
-### 1   Try the empty gate
-
-- In Arduino IDE, open Serial Monitor at 115200. Send one command at a time. Press Enter and wait for each move to finish.
-- Send `o` (letter O) to hold the gate open at 70°. Send `c` to close it at 0°.
-- Send `1` for one drop. Then send `2` for two drops. Check that the gate closes at 0° between drops and after the last one.
-
-### 2   Check the camera
-
-- Send `?` and look for VICTIM CAMERA READY. Send `v` to see the scores. The gate stays still. Show one sign at a time. Match its ID below.
-- If the IDs are wrong, stop. Ask a helper to check the camera model. The Pico file alone cannot teach the camera the signs.
-
-### 3   Test one sign at a time
-
-- Send `a` and show one sign. The camera must see the same sign twice in a row and score it at least 73% each time. Count the openings. Remove the sign and send `a` again for the next test.
+1. Load [camera_servo.uf2](firmware/camera_servo.uf2?raw=true). Open Serial Monitor at 115200 baud.
+2. Wait for CAMERA READY. Show one sign. A score of 73% or more counts.
+3. Count the openings. Each drop goes from 0° to 180° and back to 0°.
+4. Remove the sign. Wait for READY FOR NEXT SIGN. The camera needs three NOTHING readings in a row at 55% or more.
+5. Send `s` to pause, `a` to resume or `?` to check the kit count.
 
 | Sign | Camera ID | Gate openings |
 |---|---|---|
@@ -114,13 +103,13 @@ Empty the gate and raise the wheels before you load Camera and gate (vision_test
 
 ## Run a rescue mission
 
-The test and Full maze use the same angles. The servo starts at 0°, opens to 70° and returns to 0° after every kit.
+The test and Full maze use the same angles. The servo starts at 0°, opens to 180° and returns to 0° after every kit.
 
 ### Try one real kit
 
 - Stay in Camera and gate. Switch off power before loading one kit. Turn it on. Check that the gate closes and the kit stays inside.
-- Send `1`. Did exactly one kit fall out? Did the gate close all the way? If either check fails, switch off and ask for help before adding more kits.
-- The test counts drops even when empty. Send `r` while idle to reset the count to eight. Count the real kits yourself.
+- Show PSI once. Did exactly one kit fall out? Did the gate close all the way? If either check fails, switch off and ask for help before adding more kits.
+- The test counts drops even when empty. Restart with signs out of view to reset the count to eight. Count the real kits yourself.
 
 ### Load Full maze
 
@@ -244,17 +233,17 @@ In Colors and Full maze, look at which lights are on. Only Full maze uses the fi
 
 ## For grown-ups and teachers
 
-[Wiring diagram](docs/pico-maze-wiring.png) · [Power and wiring](docs/wiring.md) · [Camera model](docs/victim-vision.md) · [Gate test](docs/vision-test.md) · [Course tests](docs/testing.md) · [Troubleshooting](docs/operation.md)
+[Wiring diagram](docs/pico-maze-wiring.png) · [Power and wiring](docs/wiring.md) · [Camera model](docs/victim-vision.md) · [Gate test](camera_servo/README.md) · [Course tests](docs/testing.md) · [Troubleshooting](docs/operation.md)
 
 ## Code and build notes
 
 | Sketch | Purpose |
 | --- | --- |
-| [final_maze/final_maze.ino](final_maze/final_maze.ino) | Combined maze navigation, victim vision, and MG90 dispenser firmware |
-| [tillcolor/tillcolor.ino](tillcolor/tillcolor.ino) | Autonomous maze navigation and interactive color calibration |
-| [maze_navigation/maze_navigation.ino](maze_navigation/maze_navigation.ino) | Navigation only with MPU6050 and front/left ultrasonic sensors |
 | [movment/movment.ino](movment/movment.ino) | Repeating forward, reverse, left, and right motor test |
-| [vision_test.ino](vision_test/vision_test.ino) | Camera and gate test |
+| [maze_navigation/maze_navigation.ino](maze_navigation/maze_navigation.ino) | Navigation only with MPU6050 and front/left ultrasonic sensors |
+| [tillcolor/tillcolor.ino](tillcolor/tillcolor.ino) | Autonomous maze navigation and interactive color calibration |
+| [camera_servo.ino](camera_servo/camera_servo.ino) | Automatic camera and gate test |
+| [final_maze/final_maze.ino](final_maze/final_maze.ino) | Combined maze navigation, victim vision, and MG90 dispenser firmware |
 
 1. In Arduino IDE Preferences, add the Arduino-Pico package index to **Additional Boards Manager URLs**. [Arduino-Pico installation guide](https://github.com/earlephilhower/arduino-pico/blob/master/docs/install.rst)
 
