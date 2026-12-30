@@ -44,9 +44,9 @@ void setup1() {
   connectCamera();
 }
 
-// Same command as invoke(1, false, false). Read both replies with one deadline.
+// Match SSCMA 1.0.3 invoke(1, true, false): allow repeat results, omit images.
 void scan(Frame &frame) {
-  constexpr char request[] = "AT+INVOKE=1,1,0\r\n";
+  constexpr char request[] = "AT+INVOKE=1,0,1\r\n";
   bool acknowledged = false, done = false;
   camera.write(request, sizeof(request) - 1);
   while (!done && millis() - frame.started < TIMEOUT_MS) {
