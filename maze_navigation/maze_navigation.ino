@@ -16,9 +16,9 @@
 #define FRONT_ECHO 17
 #define LEFT_TRIG 20
 #define LEFT_ECHO 21
-int baseSpeed = 125;
+int baseSpeed = 195;
 const int maneuverSpeed = 100;
-const int maxDrivePWM = 170;
+const int maxDrivePWM = 210;
 int turnSpeed = 120;
 float targetWall = 10.0;
 const float frontStop = 8.0f;

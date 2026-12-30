@@ -46,7 +46,7 @@ During recovery, `tillcolor` and `final_maze` show yellow on the status pixels. 
 
 ## Speed settings
 
-Normal navigation cruises at up to a nominal PWM of 125. With a valid front distance, it tapers toward PWM 100 in the last 20 cm before the 8 cm front stop threshold. Turns use PWM 120. Timed left-opening alignment, new-wall search, blue-tile exit and black-tile backing use a nominal PWM of 100. Retest stopping distance and turn overshoot on your own floor before running the course at full speed.
+Normal navigation cruises at up to a nominal PWM of 195. With a valid front distance, it tapers toward PWM 100 before the 8 cm front stop threshold. Slowdown begins at 28 cm in Maze Navigation and 38 cm in TillColor and Final Maze. Steering corrections can raise an individual motor to PWM 210. Turns use PWM 120. Timed left-opening alignment, new-wall search, blue-tile exit and black-tile backing use a nominal PWM of 100. Retest stopping distance and turn overshoot on your own floor before running the course at full speed.
 
 ## Tuning and troubleshooting
 

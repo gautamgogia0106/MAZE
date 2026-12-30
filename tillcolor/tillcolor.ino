@@ -124,7 +124,7 @@ bool readMazeColor(uint16_t *r, uint16_t *g, uint16_t *b, uint16_t *c) {
 // MOTOR SETTINGS
 // ==========================================
 
-int baseSpeed = 165;
+int baseSpeed = 195;
 const int maneuverSpeed = 100;
 const int maxDrivePWM = 210;
 int turnSpeed = 120;

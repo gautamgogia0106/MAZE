@@ -10,7 +10,7 @@
 #define R1 2
 #define R2 3
 
-int motorSpeed = 125;
+int motorSpeed = 195;
 int turnSpeed = 120;
 
 void forward();
