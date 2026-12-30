@@ -1,237 +1,236 @@
 # Pico Maze Robot | Grade 5
 
-[Download Full Maze](firmware/04-final_maze.uf2?raw=true) · [Download the student PDF](docs/MAZE-Grade-5.pdf?raw=true)
+[Student PDF](docs/MAZE-Grade-5.pdf?raw=true) · [Full Maze UF2](firmware/04-final_maze.uf2?raw=true) · [Gyro](#wheels-walls-and-turns) · [Colors](#teach-the-floor-colors) · [Camera](#camera-and-gate) · [Lights](#read-the-rgb-lights) · [Quick help](#when-something-goes-wrong) · [Competition checklist](#competition-checklist)
 
-[Test the servo and camera](#try-the-camera-and-gate) · [Download the test UF2](firmware/camera_servo.uf2?raw=true)
+The page numbers below match the student PDF. Print page 10 for competition day.
 
-**Competition day** [Gyro calibration](#teach-the-gyro-to-stay-straight) · [Recalibrate during a run](#teach-the-floor-sensor) · [RGB lights](#read-the-rgb-lights) · [Start the run](#my-competition-checklist) · [Quick help](#what-if-i-get-stuck)
+## Your five jobs
 
-In the PDF, print pages 7–11 for the practice table and competition. Page 6 is the wiring map. Page 10 is the RGB light guide. Page 11 explains the gyro.
+Follow this order. The camera test does not drive, so Full Maze is the fifth job but the fourth driving file. Look for 04 on the file and Stage 4 on the map.
 
-> **Raise the wheels before powering on or flashing.** The motor test starts immediately. Navigation starts as soon as the sensors and saved settings are ready. Keep still for the gyro.
-
-## Meet your maze robot
-
-Can you help a robot find its way and drop the right number of rescue kits?
-
-### What does each part do?
-
-- The Pico is a tiny computer. It runs the steps you give it.
-- Two sensors use sound to find walls. A gyro tells the robot how far it has turned.
-- A color sensor looks at the floor. A camera looks for signs on the left wall.
-- A small motor called a servo opens a gate. A kit falls out when the gate opens.
-
-### Get ready with an adult
-
-- Ask an adult to check the wires and power. Turn off the robot and unplug USB before changing wires.
-- Put the robot on a stand so its wheels can spin in the air. Empty the gate. Keep hands and hair away from moving parts.
-- Find the power switch. Ask your helper to stay near it. The robot can start moving on its own.
-
-> Point to the part that spots a wall. Which part spots a sign?
-
-## Wiring diagram
-
-Ask an adult to unplug the battery and USB cable before changing wires. The Pico and Grove Vision share power at **VSYS (pin 39)**. The robot board sends 5 V to pin 39. The Grove 5 V wire connects to that same pin. Its GND wire goes to common ground. Leave the Grove USB-C port empty during a run. Pin 40 is VBUS. Keep these pins separate. Ask your helper to check the [power guide](docs/wiring.md) before plugging in USB.
-
-[![Pico wiring map for the motors, camera, kit gate, lights, wall sensors, gyro and floor sensor](docs/pico-maze-wiring.png)](docs/pico-maze-wiring.png)
-
-**Follow a wire.** Find the MG90 kit gate on the left. Trace its blue line to **GP14 p19**. The code calls this spot **GP14**. On the Pico, it is **pin 19**.
-
-**Your turn.** Follow the two green lines from Grove Vision. Which pins do SDA and SCL reach?
-
-[Zoom in on the diagram](docs/pico-maze-wiring.svg) · [Print the wiring map on page 6](docs/MAZE-Grade-5.pdf?raw=true)
-
-## Give the Pico a job
-
-A program is a list of steps. Each blue link below gives the Pico one job. The file name ends in .uf2.
-
-### Pick one file at a time
-
-- [Wheels   /   01-movment.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/01-movment.uf2)
-- [Walls   /   02-maze_navigation.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/02-maze_navigation.uf2)
-- [Colors   /   03-tillcolor.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/03-tillcolor.uf2)
-- [Camera and gate   /   camera_servo.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/camera_servo.uf2)
-- [Full maze   /   04-final_maze.uf2](https://github.com/gautamgogia0106/MAZE/raw/refs/heads/main/firmware/04-final_maze.uf2)
-
-### Copy the file with your helper
-
-- 1. Download Wheels. It starts as soon as the file loads.
-- 2. With the wheels up and battery off, hold BOOTSEL on the Pico. Plug its USB cable into the computer. Let go.
-- 3. Open the drive called RPI-RP2. Copy the file to it. The drive goes away when the Pico starts its new job.
-- 4. In Arduino IDE, pick the Pico port. Open Serial Monitor and choose 115200. This is where you read and send messages.
-
-> Each new file replaces the last one.
-
-## Wheels, walls and colors
-
-Try one job at a time. Use the file list above each time you switch jobs.
-
-### 1. Wheels • On the stand
-
-- Watch the wheels go forward, backward, left and right. They pause between moves. The test repeats. Turn it off when you finish.
-
-### 2. Walls • On a flat floor
-
-- Ask your helper to set up a short maze with a left wall and a corner. Keep the robot still while it starts.
-- Look for a gap of about 10 cm between the left sensor and the wall. Does the robot turn before it hits the wall?
-
-### 3. Colors • Back on the stand
-
-- Keep the floor sensor at its usual height above each sample. If it already knows the colors, raise the wheels and send c to teach it again.
-- Send one letter at a time. Use w on white, b on blue and k on black. Wait for a reply each time. Send p to check.
-- Put white under the sensor. Send s to save and start. On a flat course, blue means wait five seconds. Black means back away. Use black paper, never a real drop.
-
-> If the colors are mixed up, check the light and try again with the sensor at the same height.
-
-## Try the camera and gate
-
-Empty the gate, raise the wheels and keep fingers clear. The camera test starts automatically. Disconnect the servo linkage for the first 180° travel check.
-
-1. Load [camera_servo.uf2](firmware/camera_servo.uf2?raw=true). Open Serial Monitor at 115200 baud.
-2. Wait for CAMERA READY. Show one sign. A score of 73% or more counts.
-3. Count the openings. Each drop goes from 0° to 180° and back to 0°.
-4. Remove the sign. Wait for READY FOR NEXT SIGN. The camera needs three NOTHING readings in a row at 55% or more.
-5. Send `s` to pause, `a` to resume or `?` to check the kit count.
-
-| Sign | Camera ID | Gate openings |
+| Job | Download | What to check |
 |---|---|---|
-| Φ PHI | 0 | 2 |
-| Ψ PSI | 1 | 1 |
-| Ω OMEGA | 2 | 0 |
+| 1. Wheels | [01-movment.uf2](firmware/01-movment.uf2?raw=true) | Watch both wheels turn on a stand. See page 4. |
+| 2. Walls | [02-maze_navigation.uf2](firmware/02-maze_navigation.uf2?raw=true) | Test the left wall and a corner. See page 4. |
+| 3. Colors | [03-tillcolor.uf2](firmware/03-tillcolor.uf2?raw=true) | Teach white, blue and black. See page 5. |
+| 4. Camera and gate | [camera_servo.uf2](firmware/camera_servo.uf2?raw=true) | Show one sign and count the drops. See page 6. |
+| 5. Full Maze | [04-final_maze.uf2](firmware/04-final_maze.uf2?raw=true) | Use this file for the competition. See page 7. |
 
-> In Camera and gate, s stops the test and closes the gate. If the gate buzzes or sticks, switch off power and ask for help. Never force it.
+> **Before you switch on**
+> Raise the wheels and empty the gate for practice. Keep fingers and hair away. The robot can move as soon as it has power.
 
-## Run a rescue mission
+## Wiring map
 
-The test and Full maze use the same angles. The servo starts at 0°, opens to 180° and returns to 0° after every kit.
+Ask an adult to check this map with the battery and both USB cables unplugged. GP numbers are the names used in code. Pin numbers show where the wires go.
 
-### Try one real kit
+[![Pico wiring diagram](docs/pico-maze-wiring.png)](docs/pico-maze-wiring.svg)
 
-- Stay in Camera and gate. Switch off power before loading one kit. Turn it on. Check that the gate closes and the kit stays inside.
-- Show PSI once. Did exactly one kit fall out? Did the gate close all the way? If either check fails, switch off and ask for help before adding more kits.
-- The test counts drops even when empty. Restart with signs out of view to reset the count to eight. Count the real kits yourself.
+[Power and wiring details](docs/wiring.md)
 
-### Load Full maze
+**Shared power**
+The robot board supplies regulated 5 V to VSYS, pin 39. The Grove 5 V wire shares pin 39. Both use common ground. Keep VBUS, pin 40, separate. Leave Grove USB-C unplugged on the robot.
 
-- Load 04-final_maze.uf2 with the gate empty. Keep the robot still on white. Put a sign on the left wall about 10 cm from the left sensor. Place a wall about 30 cm ahead. Full maze checks for a sign only when the left wall is 12.5 cm away or closer.
-- Watch for five red flashes on the first light. Count the gate openings. Show a blank wall for three clear camera views before the next sign.
-- When the empty test works, switch off. Ask your helper to load the kits. Try a short run on the floor.
+**Follow the signal wires**
+Grove SDA goes to GP8 (pin 11). SCL goes to GP9 (pin 12). The gate servo uses GP14 (pin 19). The light strip uses GP15 (pin 20).
 
-> In Full maze, c starts color calibration. In that menu, s saves the colors and starts the robot. The gate test commands only work in Camera and gate.
+> **Power check**
+> Disconnect battery power before using Pico USB unless an adult has checked that the two supplies are isolated. Never change wires during a round.
 
-## Teach the gyro to stay straight
+## Load a program
 
-Use `g` in **Walls**, **Colors** or **Full maze** at the practice table.
+A UF2 file gives the Pico one job. Each new file replaces the last one. Keep the five files on your laptop so you can switch jobs at practice.
 
-### What does the Pico remember?
+**1   Choose a job**
+Use the links on page 1. Start with 01-movment.uf2. Use the file spelling shown here. Check that the file ends in .uf2.
 
-- The gyro senses turns. Even when it sits still, it may report a tiny turn. The Pico measures this error so it can take it away.
-- The first time, keep the robot still for 500 readings. The Pico saves the result. All three programs on that Pico can use it. Next time, GYRO LOADED means it skipped the 500 readings. The robot can move right after its checks.
+**2   Get the Pico ready**
+Switch off battery power. Put the robot on a stable stand with the wheels clear. Hold BOOTSEL on the Pico while plugging its USB data cable into the computer. Let go.
 
-### How to calibrate again
+**3   Copy one file**
+Open the RPI-RP2 drive. Copy just the file you chose. The drive disappears when the Pico restarts. That is normal. Keep clear of the wheels and gate.
 
-- Put the robot on a steady stand with the wheels up and gate empty. Use a USB data cable. Open Arduino IDE, pick the Pico port and open Serial Monitor at 115200.
-- Send `g` or `G` and press Enter. The motors stop. A gate sweep may finish first. Keep the robot still while the lights are purple.
-- Look for GYRO SAVED. Stay clear. Driving can start again right away. If you were in the color menu, it stays open. Finish the colors on page 7.
+**4   Read the robot’s messages**
+In Arduino IDE, select the Pico port. Open Serial Monitor. Choose 115200 baud. To send a command, type one letter and press Enter. Wait for the reply.
 
-### When should I repeat the test?
+**5   Change jobs**
+Switch off and unplug the Pico. Repeat steps 1 to 4 with the next file. The camera has its own model. Copying a Pico file does not change that model.
 
-- Try a straight path and a corner at practice. If the robot drifts, the room is much warmer or colder, or you changed the gyro, repeat the test with `g`.
-- Yellow and GYRO RETRY? Stop touching the robot. It tries again on its own. If it keeps trying, switch off and ask for help.
-- GYRO SAVE FAILED means the new setting works for this run only. Try `g` again at practice. Check the next start for GYRO LOADED.
+> **No drive on the computer?**
+> Check that you held BOOTSEL before plugging in. Try a cable that carries data. A charging-only cable cannot copy files.
 
-> Remember: g teaches the gyro. In Colors and Full maze, c teaches floor colors. One does not erase the other.
+## Wheels, walls and turns
 
-## Teach the floor sensor
+The four driving programs use 195 PWM as the main motor setting. That number controls motor power. Turns and slow moves can use lower settings.
 
-Colors and Full maze  /  Start here if the robot mixes up tiles
+**1   Test the wheels on the stand**
+Load 01-movment.uf2. Watch for forward, backward, left and right. Each move lasts two seconds with a one-second pause. The test repeats. Turn it off before moving the robot.
 
-### 1   Get ready at the practice table
+**2   Teach the gyro what still means**
+Load 02-maze_navigation.uf2. The gyro measures turns. On the first start, leave the robot completely still for 500 readings. GYRO SAVED means the Pico remembers the correction.
 
-- Put the robot on a stand with its wheels up and gate empty. Use the same light and sensor height as on the floor.
-- Use a USB data cable. In Arduino IDE, pick the Pico port. Open Tools > Serial Monitor. Choose 115200. Type one letter and press Enter.
+**3   Look for GYRO LOADED**
+Walls, Colors and Full Maze share the saved gyro setting on this Pico. A saved setting skips those 500 readings. There is no countdown. Keep the path clear.
 
-### 2   Recalibrate during a run
+**4   Check a corner**
+Try a short, flat course with a wall on the left. Aim for about 10 cm between the wall and the left sensor. Watch for a turn before the front touches the wall.
 
-- Send c or C while driving, turning, backing up or waiting on blue. Keep the wheels raised. There is no start delay. If the color menu is already open, go to step 3.
-- Wait for COLOR CALIBRATION - ROBOT STOPPED. Check the wheels and gate have stopped. A camera check or gate move may finish first. If the lights stay yellow, see page 9.
+**5   Fix drifting at practice**
+Raise the wheels and empty the gate. Keep the stand still. Send g in Serial Monitor, even if a run has started. Wait for GYRO SAVED and MPU READY. If a color menu was open, finish it on page 5.
 
-### 3   Take three readings
+> **Yellow and GYRO RETRY**
+> Let go of the robot and keep the table still. It tries again by itself. If it says GYRO SAVE FAILED, the new setting lasts only until power goes off.
 
-- w   Put white under the sensor. Send w. Wait for the reply.
-- b   Switch to blue. Send b. Wait for the reply.
-- k   Switch to black. Send k. Wait for the reply.
-- p   Send p to check. Look for “Calculated color thresholds”. If the check fails, fix shadows, send r and repeat step 3.
+## Teach the floor colors
 
-### 4   Save and start again
+Load 03-tillcolor.uf2. Keep wheels raised. Hold each sample at the same distance from the floor sensor as a real tile. Use the practice area’s lighting.
 
-- Put white back under the sensor. Face the path. Keep clear and send s. A white flash means saved. The wheels can start right away. If saving fails, the robot stays still. Try s again.
-- The old move is canceled. The Pico keeps your colors when power is off. You can run on battery alone. To send c, you need a computer.
+**1   Open the color menu**
+The menu opens if colors are missing. To teach them again during a run, send c. Wait for COLOR CALIBRATION - ROBOT STOPPED. A gate move may finish first. Keep clear.
 
-> Check the program first. In Camera and gate, c closes the gate and s stops the test. Use Colors or Full maze to teach colors.
+**2   Show three samples**
+Put white under the sensor and send w. Wait for the reply. Show blue and send b. Wait again. Show black and send k. Keep shadows off the samples.
 
-## My competition checklist
+**3   Check the readings**
+Send p. Look for Calculated color thresholds. If the check fails, fix the light and sample height. Send r in the color menu to start the readings over.
 
-On the day  /  Read this before switching on
+**4   Save and restart**
+Put white back under the sensor. Stand clear and send s. A white flash means saved. Driving can restart at once. If saving fails, stay on the stand and try s again.
 
-### Pack before you leave
+**5   Test on a flat course**
+Use flat black paper with room behind the robot. It should back away. On blue it should wait five seconds. Try white between blue tiles. Check the lights on page 8.
 
-- Bring the robot, charged battery, kits, three color samples, signs, this guide and a USB data cable. Bring a laptop for practice if allowed.
-- Before you travel, have an adult check power, wiring, camera training and gate travel. Practice using the power switch with the robot on its stand.
+> **Remember the letters**
+> Use g for the gyro and c for colors. Saving one keeps the other. A computer is needed to send letters. With saved settings, the robot can start on battery power alone.
 
-### At the practice table
+## Camera and gate
 
-- Test the signs and gate (page 4). Then load Full maze again. The camera test cannot drive the robot.
-- Check the colors (page 7). Look for MPU READY, COLOR SENSOR READY and VICTIM CAMERA READY. A robot can drive even if the camera fails.
-- Practice on battery power alone. Check one turn. Try blue followed by flat black paper, with space behind the robot. Try a sign with the gate empty.
+Load camera_servo.uf2 with the gate empty. The test starts by itself. For the first travel check, have an adult disconnect the linkage and check the full 180° swing.
 
-### At the start line
+**1   Check the camera**
+Open Serial Monitor at 115200. Wait for CAMERA READY. The Grove Vision AI V2 needs the four classes below in this order. Hold one sign still. A sign needs a score of 73% or higher.
 
-- Ask the official when to switch on and what to do if you get stuck. Keep the robot off. Check the kit count. The code expects eight at each restart. Follow the event limit.
-- Place the robot on the white start tile facing the course. Check the camera faces left. Remove the USB cable. Wait for permission.
-- Switch on once and move your hands away. Sensor checks start right away, even without USB. Keep the robot still while it checks the gyro. With saved colors, it drives as soon as the checks finish.
-- Watch from outside the maze. At the finish, ask the official before you switch off. The robot does not know when the round ends.
+| ID | Class | Action |
+|---|---|---|
+| 0 | Φ  PHI | 2 kits |
+| 1 | Ψ  PSI | 1 kit |
+| 2 | Ω  OMEGA | 0 kits |
+| 3 | NOTHING | No drop |
 
-> There is no separate Go button. Clear the path before switching on. During a round, ask the official before touching the robot or using a laptop.
+**2   Count the openings**
+One kit takes one cycle. The servo waits at 0°, opens to 180° and comes back to 0°. It waits 0.8 seconds at each position. Keep the sign still. It should react only once.
 
-## What if I get stuck?
+**3   Get ready for the next sign**
+Remove the sign. Point at a blank wall. Look for REARM 1/3, 2/3 and 3/3. The camera needs three NOTHING readings in a row at 55% or more. Wait for READY FOR NEXT SIGN.
 
-Quick help  /  Ask the official before touching the robot
+**4   Test PSI again**
+Show PSI again. Expect one more cycle. A different sign or a weak, empty or failed reading resets the count. If the gate repeats while the same sign stays up, pause and check the scores.
 
-### Yellow lights or no movement
+> **Only in this test**
+> Send s to pause and close, a to resume or ? for status. A move may finish first. In the color menu, s saves and starts driving.
 
-- The robot stops and tries again if it cannot read the floor. After three good readings, it checks the floor again. If you sent c, wait for the color menu. You do not have to send c again.
-- If the sensor failed while backing up, the robot waits for five white readings before it turns. Keep clear. It can move again on its own.
-- If yellow stays on, ask for help. At practice, check the battery and read Serial Monitor. MPU NOT READY means the turn sensor needs help. COLOR SENSOR FAULT means the floor sensor needs help.
+## Run Full Maze
 
-### No camera flashes or missing kits
+Do one practice run with the gate empty before loading kits. One Pico core reads the camera. The other drives, reads the floor and gyro, and runs the gate.
 
-- In Full maze, put one sign on the left wall at practice. Aim for 10 cm from the left sensor. Put a wall about 30 cm ahead. Show a blank wall for three clear views between signs.
-- If you send c during a rescue, the flashing can stop early. The gate finishes a sweep it has started and skips any drops left for that sign. Count the real kits. Recalibration keeps the count in memory.
-- If you see VICTIM CAMERA UNAVAILABLE, the gate will not run in Full maze. Try the test on page 4. Load Full maze again afterward.
+**1   Check one real kit first**
+In Camera and gate, switch off before loading one kit. Start with no sign visible. Show PSI. Check that just one kit drops and the gate closes. If it sticks, turn off power. Never force the gate.
 
-### Stopping and restarting
+**2   Load the competition file**
+Empty the gate. Load 04-final_maze.uf2 on the stand. Keep the robot still over white. Look for MPU READY, COLOR SENSOR READY and VICTIM CAMERA READY. Driving can start even if the camera fails.
 
-- If the gate sticks, never push it with your fingers. Switch off when safe. Ask for help. Switch off before lifting the robot.
-- Each restart sets the count back to eight. Check the real kits. Restart only with permission, then follow page 8.
+**3   Check the left wall**
+Put a sign about 10 cm from the left sensor with a clear path ahead. Full Maze needs a valid left distance of 12.5 cm or less and a sign score of at least 73%. It ignores readings older than half a second.
 
-> If you see smoke or smell burning, step away and tell an official right away. Leave wiring and battery repairs to an adult.
+**4   Watch the first light**
+The robot stops. Only the first light flashes red five times. PHI gets two kits, PSI gets one and OMEGA gets none. The gate returns to 0°. The robot can drive again right away.
+
+**5   Move past a blank wall**
+Three NOTHING readings in a row at 55% or more let the next sign count. The camera waits 100 ms after each scan. A sign shown again after a blank wall can count again.
+
+> **Count the real kits**
+> The Pico starts at eight on every restart. It counts gate openings even when empty. Check the real number and the event limit before you start.
 
 ## Read the RGB lights
 
-In Colors and Full maze, look at which lights are on. Only Full maze uses the first light for signs.
+Look at the whole strip first. A single flashing light means something different from a red strip. The camera-and-gate test uses Serial Monitor instead of the strip.
 
-| Lights | Meaning | What happens |
-|---|---|---|
-| **Green** | Ready to drive | Keep the path clear. The robot may already be moving. |
-| **Purple** | Getting ready or turning | Keep still at startup. Purple also shows while you teach colors and on turns. |
-| **White** | Colors saved | A quick white flash means the save worked. The wheels may already be moving. |
-| **Blue** | Blue tile | Two blue readings start a five-second pause. Then the robot checks the floor and walls again. Three white readings let it stop for blue again. |
-| **Red strip** | Black tile | It stops at the first black reading. A second black reading makes it back up. It backs up for at least half a second and needs five white readings to turn around. It can spot black again right away. |
-| **Yellow** | Waiting for help or a new reading | Stand clear. The robot can start moving again when the problem clears. See page 9. |
-| **First light** | Five red flashes mean a sign | Only the first light flashes. The rest go dark. In Full maze, PHI gets two kits, PSI gets one and OMEGA gets none. |
+**Green**
+Ready to drive. The wheels may already be moving. Keep the path clear.
+
+**Purple**
+Starting, turning or learning colors. Keep the robot still at startup. If the color menu is open, finish page 5.
+
+**White flash**
+The Pico saved your colors. It can start driving again right away.
+
+**Blue**
+Two blue readings start a five-second wait. The robot then checks the floor and walls. Three white readings let it stop for another blue tile.
+
+**Red strip**
+The first black reading stops the wheels. A second makes the robot back up for at least half a second. It needs five white readings before turning around.
+
+**Yellow**
+Waiting for a good reading. Keep clear. The robot can move again when the problem clears. See page 9.
+
+**First light only**
+Five red flashes mean Full Maze found a sign. The other lights go dark. Watch for the kit count on page 6.
+
+> **Practice check**
+> Try a white tile, a blue tile and flat black paper. Leave room behind the robot. Never test at the edge of a table or a real drop.
+
+## When something goes wrong
+
+During a round, ask the official before touching the robot or using a laptop. At practice, use the stand and an empty gate for these checks.
+
+**The wheels stay still**
+Check which file you loaded. Camera and gate never drives. In Full Maze, read Serial Monitor. MPU NOT READY points to the turn sensor. A color menu needs the steps on page 5.
+
+**A wall reading stays at -1**
+The sensor did not get a usable echo. Try a flat wall about 10 cm away. If it still reads -1, switch off and have an adult check the sensor and wires.
+
+**COLOR SENSOR FAULT**
+The robot stops and tries again. Wait for three good readings. If you sent c, wait for the menu. If it stopped while backing up, give it room to finish.
+
+**No sign or only PSI**
+Try page 6. Show PHI, PSI, OMEGA and blank paper one at a time. Check each name and score. If every sign says PSI, check the four labels in SenseCraft before loading kits.
+
+**INFERENCE FAILED or status 3**
+The camera reply may be late or missing. After five failures in a row the Pico tries to reconnect. If it keeps failing, switch off and have the GP8 and GP9 wires and shared power checked.
+
+**The gate opens only once**
+One cycle is right for PSI. Remove the sign and watch the rearm count. If you sent c during a rescue, check how many kits fell. The remaining drops for that sign may be canceled.
+
+> **Stop if the gate jams**
+> Turn off power when safe. Never reach into a moving gate. If you smell burning or see smoke, step away and tell an adult or official right away.
+
+## Competition checklist
+
+Use this list in order. Ask the official what you may touch and when you may restart. Save your settings at the practice table.
+
+**Before leaving home**
+Pack the robot, charged battery, kits, signs, white, blue and black samples, a USB data cable and this guide. Bring a laptop if allowed. Ask an adult to check power, wires and gate travel.
+
+**At the practice table**
+Check the gyro on page 4 and colors on page 5. Test the signs on page 6. Reload 04-final_maze.uf2. Try a turn, a blue stop, flat black paper and a left-wall sign on battery power.
+
+**Before the round**
+Switch off. Count the kits and follow the event limit. Check the gate is closed. Unplug USB. Put the robot on the white start tile with the camera facing the left wall.
+
+**When the official says go**
+Make sure the path is clear. Switch on once. Move your hands away and let the robot stay still during its checks. There is no separate Go button.
+
+**During the round**
+Watch from outside the maze. Blue means wait five seconds. Five red flashes on the first light mean a rescue. Ask before touching the robot, even if it stops.
+
+**At the finish**
+The robot cannot tell when time is up. Follow the official’s instructions. Switch off before lifting it. If a restart is allowed, count the real kits again.
+
+> **Last check**
+> Full Maze loaded? Colors and gyro saved? Camera facing left? Gate closed? USB unplugged? Path clear?
 
 ## For grown-ups and teachers
+
+Both camera programs use 400 kHz I2C on GP8 and GP9. With Seeed Arduino SSCMA 1.0.3 the command AT+INVOKE=1,0,1 requests repeated classifications without image data. The camera test waits up to 10 seconds per request. Full Maze rejects results older than 500 ms. Verify PHI, PSI, OMEGA and NOTHING on the actual Grove before competition.
 
 [Wiring diagram](docs/pico-maze-wiring.png) · [Power and wiring](docs/wiring.md) · [Camera model](docs/victim-vision.md) · [Gate test](camera_servo/README.md) · [Course tests](docs/testing.md) · [Troubleshooting](docs/operation.md)
 
@@ -249,4 +248,4 @@ In Colors and Full maze, look at which lights are on. Only Full maze uses the fi
 
    `https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json`
 2. In Boards Manager, install **Raspberry Pi Pico/RP2040/RP2350** by Earle F. Philhower, III. Select **Raspberry Pi Pico** under Tools > Board.
-3. In Library Manager, install **MPU6050_light** and **Adafruit TCS34725**. Accept any requested dependencies. The Arduino-Pico core supplies Wire and EEPROM. Install **Adafruit NeoPixel** for the maze navigation, tile-color, and final maze sketches. Install **Seeed Arduino SSCMA 1.0.3** for the final maze and camera test sketches. The motor test only needs the board core.
+3. In Library Manager, install **MPU6050_light** and **Adafruit TCS34725**. Accept any requested dependencies. The Arduino-Pico core supplies Wire and EEPROM. Install **Adafruit NeoPixel** for the maze navigation, tile-color, and final maze sketches. Install **Seeed Arduino SSCMA 1.0.3** for the final maze and camera test sketches. The motor test only needs the board core. Use ArduinoJson 7 for the automatic camera test.
