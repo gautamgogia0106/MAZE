@@ -386,9 +386,13 @@ void prepareGyro(bool force) {
     Serial.println("GYRO CALIBRATION - KEEP STILL");
     // Only a manual request needs time for the wheels to stop.
     if (force) delay(300);
+    unsigned long lastGyroWarning = millis() - 2000UL;
     while (!measureGyro(data.bias)) {
       setStatusColor(255, 255, 0);
-      Serial.println("GYRO RETRY - KEEP STILL AND CHECK MPU");
+      if (millis() - lastGyroWarning >= 2000UL) {
+        lastGyroWarning = millis();
+        Serial.println("GYRO RETRY - KEEP STILL AND CHECK MPU GP6/GP7. MOTORS STOPPED");
+      }
       delay(400);
       setStatusColor(160, 0, 255);
     }
@@ -396,7 +400,13 @@ void prepareGyro(bool force) {
     data.address = mpu.getAddress();
     data.check = data.checksum();
     EEPROM.put(GYRO_SLOT, data);
-    Serial.println(EEPROM.commit() ? "GYRO SAVED" : "GYRO SAVE FAILED - USING RAM ONLY");
+    bool saved = EEPROM.commit();
+    Serial.println(saved ? "GYRO SAVED" : "GYRO SAVE FAILED - USING RAM ONLY");
+    if (saved && force) {
+      setStatusColor(255, 255, 255);
+      delay(150);
+      setStatusColor(160, 0, 255);
+    }
   }
   mpu.setGyroOffsets(data.bias[0], data.bias[1], data.bias[2]);
   updateMPU();
@@ -763,10 +773,28 @@ void recoverColorSensor() {
   stopMotors();
   showNavigationRecovery();
   blueCount = blackCount = blueClearCount = blackWhiteCount = 0;
-  Serial.println("COLOR SENSOR FAULT - STOPPED; RETRYING");
+  unsigned long lastWarning = millis() - 2000UL;
   int good = 0;
   while (good < 3) {
-    pollCalibration();  // Queue c or g, but require valid samples before calibration.
+    // Accept g even when the color menu is open or c is already queued.
+    while (Serial.available()) {
+      int key = Serial.read();
+      if (key == 'g' || key == 'G') gyroPending = true;
+      if ((key == 'c' || key == 'C') && !calibrationActive) calibrationPending = true;
+    }
+    if (gyroPending) {
+      // Both color read paths restore Wire1 to the MPU before returning.
+      prepareGyro(true);
+      startStraightHeading();
+      showNavigationRecovery();
+      good = 0;
+      lastWarning = millis() - 2000UL;
+    }
+    if (millis() - lastWarning >= 2000UL) {
+      lastWarning = millis();
+      Serial.println("COLOR SENSOR FAULT - STOPPED; RETRYING GP10/GP11. Send g for gyro.");
+      if (calibrationPending) Serial.println("COLOR MENU QUEUED - waiting for 3 good readings");
+    }
     updateMPU();
     if (!good) {
       delay(250);
@@ -1666,11 +1694,14 @@ void setup() {
   // MPU6050 uses a separate controller: Wire1 on GP6 / GP7.
   Serial.println("STARTING MPU6050: SDA GP6 / SCL GP7 (Wire1)");
 
+  unsigned long lastMpuWarning = millis() - 2000UL;
   while (!beginMazeMPU()) {
     stopMotors();
     setStatusColor(255, 255, 0);
-    Serial.println("MPU NOT READY - retrying.");
-    Serial.println("Check MPU power/GND/SDA GP6/SCL GP7. Motors remain stopped.");
+    if (millis() - lastMpuWarning >= 2000UL) {
+      lastMpuWarning = millis();
+      Serial.println("MPU NOT READY - retrying. Check power/GND/SDA GP6/SCL GP7. Motors stopped.");
+    }
     delay(100);
   }
 
