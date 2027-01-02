@@ -688,8 +688,20 @@ void forwardMPU(int driveSpeed) {
 // GYRO CONTROLLED TURNS
 // ==========================================
 
+// A calibration pause keeps the unfinished angle and the original motor-time limit.
+bool turnPaused = false, pausedLeft = false, turnFault = false;
+float pausedDegrees = 0;
+unsigned long turnBudget = 4000UL;
+
 bool gyroTurn(float cutoffDegrees, bool leftTurn) {
-  if (pollCalibration()) return false;
+  if (!turnPaused) turnBudget = 4000UL;
+  if (pollCalibration()) {
+    pausedLeft = leftTurn;
+    pausedDegrees = cutoffDegrees;
+    turnPaused = true;
+    return false;
+  }
+  turnPaused = false;
   setStatusColor(160, 0, 255);
   updateMPU();
 
@@ -711,8 +723,12 @@ bool gyroTurn(float cutoffDegrees, bool leftTurn) {
 
   bool completed = false;
 
-  while (millis() - startTime < 4000) {
-    if (pollCalibration()) return false;
+  bool interrupted = false;
+  while (millis() - startTime < turnBudget) {
+    if (pollCalibration()) {
+      interrupted = true;
+      break;
+    }
     updateMPU();
 
     float turned =
@@ -728,6 +744,7 @@ bool gyroTurn(float cutoffDegrees, bool leftTurn) {
 
   stopMotors();
   const unsigned long settleStart = millis();
+  const unsigned long used = settleStart - startTime;
   while (millis() - settleStart < 150UL) {
     updateMPU();
     delay(5);
@@ -737,15 +754,29 @@ bool gyroTurn(float cutoffDegrees, bool leftTurn) {
   postTurnFrontCheck = true;
   startStraightHeading();
   Serial.print("SETTLED TURN DEGREES: ");
-  Serial.println(direction * (mpu.getAngleZ() - startAngle));
+  const float settled = direction * (mpu.getAngleZ() - startAngle);
+  Serial.println(settled);
+  if (!completed && interrupted && used < turnBudget && isfinite(settled)) {
+    // Include wheel coast before recording how much turn is still needed.
+    if (settled >= cutoffDegrees) {
+      completed = true;
+    } else {
+      turnBudget -= used;
+      pausedDegrees = cutoffDegrees - settled;
+      pausedLeft = leftTurn;
+      turnPaused = true;
+      return false;
+    }
+  }
+  if (!completed) {
+    turnFault = true;
+    showNavigationRecovery();
+    Serial.println("TURN TIMEOUT - STOPPED. Check wheels and gyro before restart.");
+    return false;
+  }
   if (frontSonarWaiting) showNavigationRecovery();
   else clearNavigationRecovery();
-
-  if (!completed) {
-    Serial.println("TURN TIMEOUT");
-  }
-
-  return completed;
+  return true;
 }
 
 bool turnLeft() {
@@ -906,45 +937,45 @@ void handleBlueTile() {
 
 constexpr unsigned long BLACK_EXTRA_REVERSE_MS = 600;
 bool blackRetreatWaiting = false;
-bool blackTurnWaiting = false;
+bool blackTurnActive = false;
+bool retreatPaused = false;
+unsigned long retreatUsed = 0;
 int blackTurnsCompleted = 0;
-float blackTurnGoal = 0;
-
-float blackTurnRemaining() {
-  updateMPU();
-  return -LEFT_GYRO_SIGN * (blackTurnGoal - mpu.getAngleZ());
-}
 
 void finishBlackUTurn() {
+  blackTurnActive = true;
   while (blackTurnsCompleted < 2) {
     if (pollCalibration()) return;
     delay(200);
-    updateMPU();
-    blackTurnGoal = mpu.getAngleZ() - LEFT_GYRO_SIGN * BLACK_TILE_TURN_ANGLE;
-    if (!turnRight()) {
-      if (pollCalibration()) return;
-      float remaining = blackTurnRemaining();
-      // Resume the uncompleted portion of this turn once, not a new full turn.
-      if (remaining > 2.0f && !gyroTurn(remaining, false)) {
-        blackTurnWaiting = true;
-        showNavigationRecovery();
-        Serial.println("BLACK TILE: TURN INCOMPLETE; WAITING FOR SAFE HEADING");
-        return;
-      }
-    }
-    blackTurnsCompleted++;
+    const float degrees = turnPaused ? pausedDegrees : BLACK_TILE_TURN_ANGLE;
+    if (!gyroTurn(degrees, false)) return;
+    ++blackTurnsCompleted;
   }
-
+  blackTurnActive = false;
   stopMotors();
   startStraightHeading();
-  // Retreat already confirmed white. Check for another black tile immediately.
-  if (!frontSonarWaiting) {
-    clearNavigationRecovery();
-  }
+  if (!frontSonarWaiting) clearNavigationRecovery();
   Serial.println("BLACK U TURN COMPLETE; RESUMING NAVIGATION");
 }
 
+void continueBlackRetreat();
+
 bool serviceBlackRecovery() {
+  if (retreatPaused) {
+    // Recheck the floor after calibration. Do not reverse blindly.
+    TileType tile = readTile();
+    if (pollCalibration()) return true;
+    retreatPaused = false;
+    if (tile == BLACK_TILE) {
+      setStatusColor(255, 0, 0);
+      continueBlackRetreat();
+    } else {
+      blackRetreatWaiting = true;
+      blackWhiteCount = 0;
+      showNavigationRecovery();
+    }
+    return true;
+  }
   if (blackRetreatWaiting) {
     blackWhiteCount = readTile() == WHITE_TILE ? blackWhiteCount + 1 : 0;
     if (blackWhiteCount >= BLACK_CLEAR_CONFIRM) {
@@ -954,18 +985,14 @@ bool serviceBlackRecovery() {
     }
     return true;
   }
-
-  if (blackTurnWaiting) {
-    if (blackTurnRemaining() <= 2.0f) {
-      blackTurnWaiting = false;
-      blackTurnsCompleted++;
-      finishBlackUTurn();
-    } else {
-      delay(25);
-    }
+  if (blackTurnActive) {
+    finishBlackUTurn();
     return true;
   }
-
+  if (turnPaused) {
+    gyroTurn(pausedDegrees, pausedLeft);
+    return true;
+  }
   return false;
 }
 
@@ -980,6 +1007,11 @@ void handleBlackTile() {
 
   delay(150);
 
+  retreatUsed = 0;
+  continueBlackRetreat();
+}
+
+void continueBlackRetreat() {
   Serial.println("REVERSING OFF BLACK TILE");
 
   unsigned long reverseStart = millis();
@@ -987,11 +1019,15 @@ void handleBlackTile() {
   bool retreatConfirmed = false;
 
   while (
-    millis() - reverseStart < BLACK_REVERSE_MAX + BLACK_EXTRA_REVERSE_MS
+    retreatUsed + (millis() - reverseStart) < BLACK_REVERSE_MAX + BLACK_EXTRA_REVERSE_MS
   ) {
     updateMPU();
 
-    if (pollCalibration()) return;
+    if (pollCalibration()) {
+      retreatUsed += millis() - reverseStart;
+      retreatPaused = true;
+      return;
+    }
     backward();
 
     TileType tile = readTile();
@@ -1009,7 +1045,7 @@ void handleBlackTile() {
     }
 
     if (
-      millis() - reverseStart >= BLACK_REVERSE_MIN &&
+      retreatUsed + (millis() - reverseStart) >= BLACK_REVERSE_MIN &&
       reverseClearCount >= BLACK_CLEAR_CONFIRM
     ) {
       retreatConfirmed = true;
@@ -1406,8 +1442,7 @@ void runColorCalibration() {
   stopMotors();
   calibrationActive = true;
   calibrationPending = false;
-  blackRetreatWaiting = blackTurnWaiting = false;
-  blackTurnsCompleted = 0;
+  // Keep any interrupted retreat or turn pending across calibration.
   frontSonarWaiting = false;
   digitalWrite(LED_BUILTIN, LOW);
   setStatusColor(160, 0, 255);
@@ -1735,6 +1770,11 @@ void setup() {
 // ==========================================
 
 void loop() {
+  if (turnFault) {
+    stopMotors();
+    delay(25);
+    return;
+  }
   if (saveFlash && millis() - saveTime >= 500UL) setStatusColor(0, 255, 0);
   if (pollCalibration()) {
     if (gyroPending) {
